@@ -33,7 +33,7 @@ export class Game {
   private readonly projectiles = new ProjectileRenderer()
   private readonly chargeBar = new ChargeBar()
   private readonly explosions = new ExplosionRenderer()
-  /** Seçili skill: 1 = silah, 2 = uzak zıplama. Her sıra başında silaha döner. */
+  /** Seçili skill: 1 = silah, 2 = uzak zıplama, 3 = kazma. Her sıra başında silaha döner. */
   private skill: Skill = 'weapon'
   private wasMyTurn = false
   private raf = 0
@@ -60,6 +60,7 @@ export class Game {
     this.input = new InputController(canvas, this.view, shotMode, (held) => {
       const aim = this.aim()
       const power = this.power(held)
+      if (this.skill === 'dig') return // kazma basılı tutulunca frame() içinde gönderilir
       client.send(
         this.skill === 'leap' ? { type: 'leap', aim, power } : { type: 'fire', aim, power },
       )
@@ -67,6 +68,7 @@ export class Game {
     this.input.onKeyPress = (code) => {
       if (code === 'Digit1' || code === 'Numpad1') this.skill = 'weapon'
       if (code === 'Digit2' || code === 'Numpad2') this.skill = 'leap'
+      if (code === 'Digit3' || code === 'Numpad3') this.skill = 'dig'
       if (code === 'Enter' || code === 'NumpadEnter') {
         // atışını yaptıysan kalan süreyi beklemeden sırayı bitir (sunucu da doğrular)
         const { turn } = this.state
@@ -89,7 +91,7 @@ export class Game {
     if (msg.type === 'state') this.state = msg.state
     if (msg.type === 'crater') {
       this.terrain.applyCrater(msg)
-      this.explosions.add(msg.x, msg.y)
+      if (msg.blast) this.explosions.add(msg.x, msg.y) // kazmada patlama efekti yok
     }
     if (msg.type === 'round') {
       // yeni tur: yeni harita ve herkes yeniden doğdu
@@ -138,6 +140,11 @@ export class Game {
         jump: this.input.jump,
         aim: this.aim(),
       })
+    }
+
+    // kazma: tık basılı tutulduğu sürece her karede istek gider, sunucu hızı ve hakkı sınırlar
+    if (this.skill === 'dig' && this.input.pointerHeld && this.me()) {
+      this.client.send({ type: 'dig', aim: this.aim() })
     }
 
     this.draw()
@@ -214,6 +221,7 @@ export class Game {
       if (p.id !== this.playerId || p.hp <= 0 || !myTurn || turn.shotUsed) continue
       // güç göstergesi sadece kendi karakterinde ve sıra sendeyken: şarj modunda tık
       // basılıyken, mesafe modunda hep (mouse'u yaklaştırıp uzaklaştırdıkça değişir)
+      if (this.skill === 'dig') continue // kazmada güç yok
       if (this.shotMode === 'distance') this.chargeBar.draw(ctx, p, this.power(0))
       else if (charge !== null) this.chargeBar.draw(ctx, p, chargeRatio(charge))
     }
@@ -231,8 +239,10 @@ export class Game {
         weapon: myTurn && !turn.shotUsed,
         // uzak zıplama: hakkı olmalı ve yerde olmalı
         leap: myTurn && me.grounded && (free || turn.leapsLeft > 0),
+        // kazma: yerde ve hakkı olmalı, atıştan sonra da kullanılabilir
+        dig: myTurn && me.grounded && (free || turn.digsLeft > 0),
       }
-      drawSkillBar(ctx, this.skill, available, turn.leapsLeft)
+      drawSkillBar(ctx, this.skill, available, turn.leapsLeft, turn.digsLeft)
     }
     this.drawTurnBanner(ctx, me?.hp ?? 1)
 
@@ -240,7 +250,7 @@ export class Game {
     ctx.font = '11px system-ui, sans-serif'
     ctx.textAlign = 'left'
     ctx.fillText(
-      `Atış: ${this.shotMode === 'distance' ? 'mesafe' : 'basılı tut'}  ·  1/2: skill  ·  Esc: menü`,
+      `Atış: ${this.shotMode === 'distance' ? 'mesafe' : 'basılı tut'}  ·  1/2/3: skill  ·  Esc: menü`,
       10,
       18,
     )

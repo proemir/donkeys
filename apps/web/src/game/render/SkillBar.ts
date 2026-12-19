@@ -1,6 +1,6 @@
 import { LEAPS_PER_TURN, WORLD_WIDTH } from '@donkeys/shared'
 
-export type Skill = 'weapon' | 'leap'
+export type Skill = 'weapon' | 'leap' | 'dig'
 
 const CHIP_Y = 46
 const CHIP_H = 26
@@ -10,6 +10,7 @@ const PURPLE = '#a77bf3'
 export interface SkillAvailability {
   weapon: boolean
   leap: boolean
+  dig: boolean
 }
 
 /**
@@ -22,10 +23,12 @@ export function drawSkillBar(
   selected: Skill,
   available: SkillAvailability,
   leapsLeft: number,
+  digsLeft: number,
 ) {
   const chips: { skill: Skill; label: string; width: number }[] = [
     { skill: 'weapon', label: '1  Silah', width: 84 },
     { skill: 'leap', label: '2  Zıplama', width: 84 + LEAPS_PER_TURN * 18 },
+    { skill: 'dig', label: `3  Kazma  ×${digsLeft}`, width: 112 },
   ]
   const gap = 8
   const total = chips.reduce((sum, c) => sum + c.width, 0) + gap * (chips.length - 1)

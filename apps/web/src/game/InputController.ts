@@ -14,6 +14,9 @@ export class InputController {
   /** Bir tuşa ilk basıldığında çağrılır (basılı tutarken tekrar etmez). Skill seçimi için. */
   onKeyPress: ((code: string) => void) | null = null
 
+  /** Sol tık şu an basılı mı (kazma gibi basılı tutarak kullanılan skiller için). */
+  pointerHeld = false
+
   private keys = new Set<string>()
   /** Sol tık basılı tutulmaya başlandığı an (ms), basılı değilse null. */
   private chargeStart: number | null = null
@@ -84,15 +87,18 @@ export class InputController {
   private onBlur = () => {
     this.keys.clear()
     this.chargeStart = null // pencere odağı kaybolursa atış iptal
+    this.pointerHeld = false
   }
 
   private onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0) return
+    this.pointerHeld = true
     if (this.mode === 'distance') this.onFire(0)
     else this.chargeStart = performance.now()
   }
 
   private onPointerUp = (e: PointerEvent) => {
+    if (e.button === 0) this.pointerHeld = false
     if (e.button !== 0 || this.chargeStart === null) return
     const held = (performance.now() - this.chargeStart) / 1000
     this.chargeStart = null

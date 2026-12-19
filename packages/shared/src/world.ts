@@ -3,6 +3,10 @@ import {
   BLAST_MAX_DAMAGE,
   BLAST_RADIUS,
   CRATER_RADIUS,
+  DIG_DISTANCE,
+  DIG_INTERVAL,
+  DIG_RADIUS,
+  DIGS_PER_TURN,
   LEAPS_PER_TURN,
   PLAYER_RADIUS,
   ROUND_RESTART_DELAY,
@@ -62,6 +66,11 @@ export class World {
   private timeLeft = 0
   private leapsLeft = LEAPS_PER_TURN
   private shotUsed = false
+  private digsLeft = DIGS_PER_TURN
+  /** Bir sonraki kazma darbesine kalan bekleme (saniye). */
+  private digCooldown = 0
+  /** handle() sırasında oluşan, herkese yayınlanması gereken olaylar; sonraki tick'te döner. */
+  private queuedEvents: ServerMessage[] = []
   private winnerId: PlayerId | null = null
   /** resolving'de mermiler bittikten sonra geçen süre */
   private resolveIdle = 0
@@ -90,6 +99,7 @@ export class World {
       winnerId: this.winnerId,
       leapsLeft: this.leapsLeft,
       shotUsed: this.shotUsed,
+      digsLeft: this.digsLeft,
     }
   }
 
@@ -126,6 +136,28 @@ export class World {
           this.leapsLeft--
         }
         character.leap(msg.aim, msg.power)
+        return []
+      }
+      case 'dig': {
+        const character = this.characterOf(from)
+        if (!character || !this.canAct(character) || !Number.isFinite(msg.aim)) return []
+        if (!character.isGrounded(this.terrain)) return [] // havadayken skill kullanılamaz
+        if (this.digCooldown > 0) return [] // basılı tutarken hız sınırı
+        if (this.phase === 'active') {
+          if (this.digsLeft <= 0) return []
+          this.digsLeft--
+        }
+        this.digCooldown = DIG_INTERVAL
+        character.aim = msg.aim
+        const hole = {
+          x: Math.round(character.x + Math.cos(msg.aim) * DIG_DISTANCE),
+          y: Math.round(character.y + Math.sin(msg.aim) * DIG_DISTANCE),
+          r: DIG_RADIUS,
+        }
+        this.terrain.carve(hole.x, hole.y, hole.r)
+        this.craters.push(hole)
+        // delik herkese gitmeli, handle() sadece göndericiye cevap verir: sonraki tick'te yayınlanır
+        this.queuedEvents.push({ type: 'crater', blast: false, ...hole })
         return []
       }
       case 'endTurn': {
@@ -176,7 +208,9 @@ export class World {
 
   /** Simülasyonu `dt` saniye ilerletir. Oluşan olayları (çukur, yeni tur vb.) döndürür. */
   tick(dt: number): ServerMessage[] {
-    const events: ServerMessage[] = []
+    const events: ServerMessage[] = this.queuedEvents
+    this.queuedEvents = []
+    this.digCooldown = Math.max(0, this.digCooldown - dt)
 
     this.runBot(dt)
 
@@ -201,7 +235,7 @@ export class World {
         this.terrain.carve(crater.x, crater.y, crater.r)
         this.craters.push(crater)
         this.applyBlast(crater.x, crater.y)
-        events.push({ type: 'crater', ...crater })
+        events.push({ type: 'crater', blast: true, ...crater })
       }
     }
     this.projectiles = flying
@@ -304,6 +338,8 @@ export class World {
     this.timeLeft = TURN_TIME
     this.leapsLeft = LEAPS_PER_TURN
     this.shotUsed = false
+    this.digsLeft = DIGS_PER_TURN
+    this.digCooldown = 0
     this.resolveIdle = 0
     this.bots.get(id)?.reset()
   }

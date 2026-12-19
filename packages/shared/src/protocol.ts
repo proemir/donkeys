@@ -55,6 +55,8 @@ export interface TurnState {
   leapsLeft: number
   /** Sıradaki oyuncu bu turdaki atışını yaptı mı? (turda tek atış) */
   shotUsed: boolean
+  /** Sıradaki oyuncunun bu turda kalan kazma hakkı */
+  digsLeft: number
 }
 
 export interface WorldState {
@@ -72,6 +74,8 @@ export type ClientMessage =
   | { type: 'fire'; aim: number; power: number }
   /** Uzak zıplama (skill): aim yönüne power (0..1) gücüyle fırlar. Turda 2 hak, yerdeyken kullanılır. */
   | { type: 'leap'; aim: number; power: number }
+  /** Kazma (skill): aim yönünde küçük bir delik açar. Turda 10 hak, yerdeyken, basılı tutulabilir. */
+  | { type: 'dig'; aim: number }
   /** Sırayı erken bitir. Sadece sıradaki oyuncu ve atışını yaptıktan sonra geçerli. */
   | { type: 'endTurn' }
   /** Oyundan ayrıl: karakter dünyadan kaldırılır. */
@@ -83,4 +87,5 @@ export type ServerMessage =
   | { type: 'state'; state: WorldState }
   /** Yeni tur: herkes yeni haritada canı dolu olarak yeniden doğdu. */
   | { type: 'round'; state: WorldState; map: MapInfo }
-  | ({ type: 'crater' } & Crater)
+  /** Zeminde delik açıldı. blast: mermi patlaması (halka efekti gösterilir), değilse kazma. */
+  | ({ type: 'crater'; blast: boolean } & Crater)
