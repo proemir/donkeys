@@ -33,9 +33,28 @@ export interface MapInfo {
   craters: Crater[]
 }
 
+/**
+ * waiting: rakip yok, serbest atış (tur sistemi kapalı).
+ * active: sıradaki oyuncu hareket edip nişan alabilir, süre işliyor.
+ * resolving: ateş edildi, mermi/patlama/düşme bitene kadar kimse bir şey yapamaz.
+ * over: tur bitti (kazanan belli ya da berabere), yeni tur bekleniyor.
+ */
+export type TurnPhase = 'waiting' | 'active' | 'resolving' | 'over'
+
+export interface TurnState {
+  phase: TurnPhase
+  /** Sırası olan oyuncu (waiting/over'da null) */
+  currentId: PlayerId | null
+  /** Aktif sırada kalan süre, saniye */
+  timeLeft: number
+  /** over fazında kazanan, berabereyse null */
+  winnerId: PlayerId | null
+}
+
 export interface WorldState {
   players: Player[]
   projectiles: Projectile[]
+  turn: TurnState
 }
 
 /** İstemcinin sunucuya gönderdiği mesajlar (niyetler). */

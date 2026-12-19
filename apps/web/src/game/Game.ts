@@ -125,6 +125,52 @@ export class Game {
     this.raf = requestAnimationFrame(this.frame)
   }
 
+  /** Üst ortada: kimin sırası, kalan süre, kazanan. */
+  private drawTurnBanner(ctx: CanvasRenderingContext2D, myHp: number) {
+    const { turn, players } = this.state
+    const nameOf = (id: PlayerId | null) => players.find((p) => p.id === id)?.name ?? '?'
+    const seconds = Math.ceil(turn.timeLeft)
+    let text = ''
+    let color = '#ddd'
+    switch (turn.phase) {
+      case 'waiting':
+        text = 'Rakip bekleniyor... (serbest atış)'
+        color = '#999'
+        break
+      case 'active':
+        text =
+          turn.currentId === this.playerId
+            ? `Senin sıran · ${seconds}`
+            : `Sıra: ${nameOf(turn.currentId)} · ${seconds}`
+        color = turn.currentId === this.playerId ? '#a77bf3' : '#ddd'
+        if (seconds <= 5) color = '#e5736a'
+        break
+      case 'resolving':
+        text = `Sıra: ${nameOf(turn.currentId)}`
+        color = '#999'
+        break
+      case 'over':
+        text =
+          turn.winnerId === null
+            ? 'Berabere'
+            : turn.winnerId === this.playerId
+              ? 'Kazandın!'
+              : `${nameOf(turn.winnerId)} kazandı`
+        color = '#a77bf3'
+        break
+    }
+    ctx.textAlign = 'center'
+    ctx.font = '18px system-ui, sans-serif'
+    ctx.fillStyle = color
+    ctx.fillText(text, WORLD_WIDTH / 2, 32)
+
+    if (myHp <= 0 && turn.phase !== 'over') {
+      ctx.fillStyle = '#888'
+      ctx.font = '14px system-ui, sans-serif'
+      ctx.fillText('Elendin. Tur bitene kadar izliyorsun.', WORLD_WIDTH / 2, 56)
+    }
+  }
+
   private draw() {
     const ctx = this.ctx
     this.view.begin(ctx)
@@ -141,21 +187,18 @@ export class Game {
 
     const charge = this.input.chargeSeconds
     const me = this.me()
+    const { turn } = this.state
+    const myTurn = turn.phase === 'waiting' || (turn.phase === 'active' && turn.currentId === this.playerId)
     for (const p of this.state.players) {
-      this.characters.draw(ctx, p)
-      if (p.id !== this.playerId || p.hp <= 0) continue
-      // güç göstergesi sadece kendi karakterinde: şarj modunda tık basılıyken,
-      // mesafe modunda hep (mouse'u yaklaştırıp uzaklaştırdıkça değişir)
+      this.characters.draw(ctx, p, turn.phase === 'active' && turn.currentId === p.id)
+      if (p.id !== this.playerId || p.hp <= 0 || !myTurn) continue
+      // güç göstergesi sadece kendi karakterinde ve sıra sendeyken: şarj modunda tık
+      // basılıyken, mesafe modunda hep (mouse'u yaklaştırıp uzaklaştırdıkça değişir)
       if (this.shotMode === 'distance') this.chargeBar.draw(ctx, p, this.power(0))
       else if (charge !== null) this.chargeBar.draw(ctx, p, chargeRatio(charge))
     }
 
-    if (me && me.hp <= 0) {
-      ctx.fillStyle = '#aaa'
-      ctx.font = '16px system-ui, sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText('Elendin. Yeni tur bekleniyor...', WORLD_WIDTH / 2, 48)
-    }
+    this.drawTurnBanner(ctx, me?.hp ?? 1)
 
     ctx.fillStyle = '#666'
     ctx.font = '11px system-ui, sans-serif'

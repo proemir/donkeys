@@ -9,7 +9,8 @@ import type { GameClient } from './GameClient.ts'
 
 /** Sunucu yokken: "sunucu" mantığı (World) tarayıcıda çalışır. */
 export class LocalGameClient implements GameClient {
-  private world = new World()
+  // Tek başına: sıra tabanlı oyunda rakip olarak bir bot
+  private world = new World({ bots: 1 })
   private handlers = new Set<(msg: ServerMessage) => void>()
   private playerId: PlayerId | null = null
   private timer: ReturnType<typeof setInterval> | null = null

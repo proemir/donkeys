@@ -9,7 +9,8 @@ const GUN_WIDTH = 5
  * Ölü karakterler çizilmez.
  */
 export class CharacterRenderer {
-  draw(ctx: CanvasRenderingContext2D, p: Player) {
+  /** `isCurrent`: sıra bu karakterde, üstünde küçük bir ok gösterilir. */
+  draw(ctx: CanvasRenderingContext2D, p: Player, isCurrent = false) {
     if (p.hp <= 0) return
     const health = Math.min(1, p.hp / PLAYER_MAX_HP)
 
@@ -39,5 +40,16 @@ export class CharacterRenderer {
     ctx.font = '11px system-ui, sans-serif'
     ctx.textAlign = 'center'
     ctx.fillText(p.name, p.x, p.y - PLAYER_RADIUS - 6)
+
+    if (isCurrent) {
+      const y = p.y - PLAYER_RADIUS - 24
+      ctx.beginPath()
+      ctx.moveTo(p.x - 5, y)
+      ctx.lineTo(p.x + 5, y)
+      ctx.lineTo(p.x, y + 7)
+      ctx.closePath()
+      ctx.fillStyle = '#a77bf3'
+      ctx.fill()
+    }
   }
 }

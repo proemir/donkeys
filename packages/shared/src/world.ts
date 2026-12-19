@@ -1,9 +1,13 @@
+import { BotBrain } from './bot.ts'
 import {
   BLAST_MAX_DAMAGE,
   BLAST_RADIUS,
   CRATER_RADIUS,
   PLAYER_RADIUS,
   ROUND_RESTART_DELAY,
+  TURN_SETTLE_MAX,
+  TURN_SETTLE_TIME,
+  TURN_TIME,
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from './constants.ts'
@@ -15,43 +19,71 @@ import type {
   MapInfo,
   PlayerId,
   ServerMessage,
+  TurnPhase,
+  TurnState,
   WorldState,
 } from './protocol.ts'
 import { Terrain } from './terrain.ts'
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 32)
 
+export interface WorldOptions {
+  /** Haritanın şeklini belirler. Verilmezse her dünya rastgele bir harita alır. */
+  seed?: number
+  /** Oyuna baştan eklenecek bot sayısı (tek başına mod için). */
+  bots?: number
+}
+
 /**
  * Oyunun koordinatörü: mesajları ilgili nesnelere dağıtır, her tick'te
- * karakterleri, mermileri ve zemini ilerletir, tur kurallarını işletir.
- * Kurallar entities/ ve terrain.ts içinde. Şimdilik tarayıcıda
- * (LocalGameClient), ileride gerçek sunucuda aynen çalışacak.
+ * karakterleri, mermileri ve zemini ilerletir, sıra ve tur kurallarını işletir.
+ * Şimdilik tarayıcıda (LocalGameClient), online'da sunucuda aynen çalışır.
  *
- * Kurallar: mermi patlayınca yarıçap içindekiler hasar alır; canı biten ya da
- * ekranın altına düşen ölür; hayatta kimse kalmazsa kısa bir beklemeden sonra
- * yeni harita ve dolu canlarla yeni tur başlar.
+ * Sıra tabanlı akış (en az 2 karakter varken):
+ *   active    sıradaki oyuncu TURN_TIME saniye içinde yürür/zıplar/nişan alır, bir kez ateş eder
+ *   resolving ateşten sonra mermi bitip herkes yere oturana kadar bekler, sonra sıra geçer
+ *   over      tek kişi kalınca (ya da kimse kalmayınca) kazanan duyurulur, sonra yeni harita
+ * Tek karakter varken `waiting`: tur sistemi kapalı, serbest atış.
  */
 export class World {
   private characters = new Map<PlayerId, Character>()
+  private bots = new Map<PlayerId, BotBrain>()
   private projectiles: Projectile[] = []
   private seed: number
   private terrain: Terrain
   private craters: Crater[] = []
   private nextId = 1
   private nextProjectileId = 1
-  /** Hayatta kimse yokken geçen süre (saniye). */
-  private roundOverTime = 0
 
-  /** `seed`: haritanın şeklini belirler. Verilmezse her dünya rastgele bir harita alır. */
-  constructor(seed = randomSeed()) {
+  private phase: TurnPhase = 'waiting'
+  private currentId: PlayerId | null = null
+  private timeLeft = 0
+  private winnerId: PlayerId | null = null
+  /** resolving'de mermiler bittikten sonra geçen süre */
+  private resolveIdle = 0
+  /** over'da (ya da tek başına ölünce) geçen süre */
+  private overTime = 0
+
+  constructor({ seed = randomSeed(), bots = 0 }: WorldOptions = {}) {
     this.seed = seed
     this.terrain = new Terrain(seed)
+    for (let i = 0; i < bots; i++) this.addCharacter(bots > 1 ? `Bot ${i + 1}` : 'Bot', true)
   }
 
   state(): WorldState {
     return {
       players: [...this.characters.values()].map((c) => c.toState()),
       projectiles: this.projectiles.map((p) => p.toState()),
+      turn: this.turnState(),
+    }
+  }
+
+  private turnState(): TurnState {
+    return {
+      phase: this.phase,
+      currentId: this.currentId,
+      timeLeft: this.timeLeft,
+      winnerId: this.winnerId,
     }
   }
 
@@ -63,15 +95,16 @@ export class World {
   handle(from: PlayerId | null, msg: ClientMessage): ServerMessage[] {
     switch (msg.type) {
       case 'join': {
-        const id = String(this.nextId++)
-        const name = msg.name.trim().slice(0, 16)
-        const spawn = this.spawnPoint()
-        this.characters.set(id, new Character(id, name, spawn.x, spawn.y))
-        return [{ type: 'joined', playerId: id, state: this.state(), map: this.mapInfo() }]
+        const character = this.addCharacter(msg.name.trim().slice(0, 16), false)
+        return [
+          { type: 'joined', playerId: character.id, state: this.state(), map: this.mapInfo() },
+        ]
       }
       case 'input': {
         const character = this.characterOf(from)
-        if (character?.alive) character.setInput(msg.dx, msg.jump, msg.aim)
+        if (character && this.canAct(character)) {
+          character.setInput(msg.dx, msg.jump, msg.aim)
+        }
         return []
       }
       case 'leave': {
@@ -80,26 +113,51 @@ export class World {
       }
       case 'fire': {
         const character = this.characterOf(from)
-        if (!character?.alive || !Number.isFinite(msg.aim)) return []
-        this.projectiles.push(
-          character.shoot(msg.aim, msg.power, `b${this.nextProjectileId++}`),
-        )
+        if (!character || !this.canAct(character) || !Number.isFinite(msg.aim)) return []
+        this.fire(character, msg.aim, msg.power)
         return []
       }
     }
+  }
+
+  private addCharacter(name: string, isBot: boolean): Character {
+    const id = String(this.nextId++)
+    const spawn = this.spawnPoint()
+    const character = new Character(id, name, spawn.x, spawn.y)
+    this.characters.set(id, character)
+    if (isBot) this.bots.set(id, new BotBrain())
+    return character
   }
 
   private characterOf(id: PlayerId | null): Character | undefined {
     return id === null ? undefined : this.characters.get(id)
   }
 
+  /** Şu an hareket edip ateş edebilir mi? */
+  private canAct(character: Character): boolean {
+    if (!character.alive) return false
+    if (this.phase === 'waiting') return true // rakip yok: serbest atış
+    return this.phase === 'active' && character.id === this.currentId
+  }
+
+  private fire(character: Character, aim: number, power: number) {
+    this.projectiles.push(character.shoot(aim, power, `b${this.nextProjectileId++}`))
+    if (this.phase === 'active') {
+      // ateş edildi: hareket kilitlenir, mermi ve sonuçları bitene kadar beklenir
+      this.phase = 'resolving'
+      this.resolveIdle = 0
+    }
+  }
+
   /** Simülasyonu `dt` saniye ilerletir. Oluşan olayları (çukur, yeni tur vb.) döndürür. */
   tick(dt: number): ServerMessage[] {
     const events: ServerMessage[] = []
 
+    this.runBot(dt)
+
     for (const character of this.characters.values()) {
       if (!character.alive) continue
-      character.update(dt, this.terrain)
+      character.update(dt, this.terrain, this.canAct(character))
       // zemin oyulup ekranın altına tamamen düştüyse ölür
       if (character.y - PLAYER_RADIUS > WORLD_HEIGHT) character.kill()
     }
@@ -123,16 +181,102 @@ export class World {
     }
     this.projectiles = flying
 
-    // hayatta kimse kalmadıysa kısa bir beklemeden sonra yeni tur
-    const someoneAlive = [...this.characters.values()].some((c) => c.alive)
-    if (this.characters.size > 0 && !someoneAlive) {
-      this.roundOverTime += dt
-      if (this.roundOverTime >= ROUND_RESTART_DELAY) events.push(this.startNewRound())
-    } else {
-      this.roundOverTime = 0
+    this.advanceTurn(dt, events)
+    return events
+  }
+
+  /** Sırası botta ise: nişan alır, gerekirse yürür, vakti gelince ateş eder. */
+  private runBot(dt: number) {
+    if (this.phase !== 'active' || this.currentId === null) return
+    const brain = this.bots.get(this.currentId)
+    const me = this.characters.get(this.currentId)
+    if (!brain || !me?.alive) return
+    const enemies = [...this.characters.values()].filter((c) => c.alive && c.id !== me.id)
+    const action = brain.update(dt, me, enemies, this.terrain)
+    me.setInput(action.dx, false, action.aim)
+    if (action.fire) this.fire(me, action.fire.aim, action.fire.power)
+  }
+
+  /** Sıra, kazanan ve yeni tur kurallarını işletir. */
+  private advanceTurn(dt: number, events: ServerMessage[]) {
+    const alive = [...this.characters.values()].filter((c) => c.alive)
+
+    // rakip kalmadıysa tur sistemi kapanır
+    if (this.phase !== 'waiting' && this.characters.size < 2) {
+      this.phase = 'waiting'
+      this.currentId = null
+      this.winnerId = null
+      this.projectiles = []
     }
 
-    return events
+    switch (this.phase) {
+      case 'waiting': {
+        if (this.characters.size >= 2) {
+          events.push(this.startNewRound())
+        } else if (this.characters.size === 1 && alive.length === 0) {
+          // tek başına ölünce kısa bekleyip yeniden doğar
+          this.overTime += dt
+          if (this.overTime >= ROUND_RESTART_DELAY) events.push(this.startNewRound())
+        } else {
+          this.overTime = 0
+        }
+        break
+      }
+      case 'active': {
+        this.timeLeft = Math.max(0, this.timeLeft - dt)
+        const current = this.characterOf(this.currentId)
+        if (alive.length <= 1) this.finishRound(alive)
+        else if (!current?.alive || this.timeLeft <= 0) this.nextTurn(alive)
+        break
+      }
+      case 'resolving': {
+        if (this.projectiles.length > 0) {
+          this.resolveIdle = 0
+          break
+        }
+        this.resolveIdle += dt
+        const settled = alive.every((c) => c.isGrounded(this.terrain))
+        if ((this.resolveIdle >= TURN_SETTLE_TIME && settled) || this.resolveIdle >= TURN_SETTLE_MAX) {
+          if (alive.length <= 1) this.finishRound(alive)
+          else this.nextTurn(alive)
+        }
+        break
+      }
+      case 'over': {
+        this.overTime += dt
+        if (this.overTime >= ROUND_RESTART_DELAY) events.push(this.startNewRound())
+        break
+      }
+    }
+  }
+
+  /** Sırayı, eklenme sırasına göre bir sonraki canlı oyuncuya verir. */
+  private nextTurn(alive: Character[]) {
+    const order = [...this.characters.keys()]
+    const start = this.currentId === null ? -1 : order.indexOf(this.currentId)
+    for (let i = 1; i <= order.length; i++) {
+      const id = order[(start + i) % order.length]
+      if (alive.some((c) => c.id === id)) {
+        this.startTurn(id)
+        return
+      }
+    }
+    this.finishRound(alive)
+  }
+
+  private startTurn(id: PlayerId) {
+    this.phase = 'active'
+    this.currentId = id
+    this.timeLeft = TURN_TIME
+    this.resolveIdle = 0
+    this.bots.get(id)?.reset()
+  }
+
+  private finishRound(alive: Character[]) {
+    this.phase = 'over'
+    this.currentId = null
+    this.winnerId = alive.length === 1 ? alive[0].id : null // 0 kişi kaldıysa berabere
+    this.overTime = 0
   }
 
   /** Patlama merkezine yakın oyunculara hasar verir (kenara doğru azalan). */
@@ -146,16 +290,25 @@ export class World {
     }
   }
 
-  /** Yeni harita kurar, mermileri temizler, herkesi canı dolu olarak yeniden doğurur. */
+  /** Yeni harita kurar, mermileri temizler, herkesi canı dolu yeniden doğurur, sırayı başlatır. */
   private startNewRound(): ServerMessage {
     this.seed = randomSeed()
     this.terrain = new Terrain(this.seed)
     this.craters = []
     this.projectiles = []
-    this.roundOverTime = 0
+    this.winnerId = null
+    this.overTime = 0
     for (const c of this.characters.values()) {
       const spawn = this.spawnPoint()
       c.respawn(spawn.x, spawn.y)
+    }
+    if (this.characters.size >= 2) {
+      // ilk sıra rastgele bir oyuncuya
+      const ids = [...this.characters.keys()]
+      this.startTurn(ids[Math.floor(Math.random() * ids.length)])
+    } else {
+      this.phase = 'waiting'
+      this.currentId = null
     }
     return { type: 'round', state: this.state(), map: this.mapInfo() }
   }

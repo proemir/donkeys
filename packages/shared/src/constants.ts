@@ -33,7 +33,13 @@ export const PLAYER_MAX_HP = 100
 export const BLAST_RADIUS = 36
 /** Patlamanın tam merkezindeki hasar, kenara doğru doğrusal azalır */
 export const BLAST_MAX_DAMAGE = 50
-/** Herkes ölünce yeni tur başlamadan önce beklenen süre, saniye */
-export const ROUND_RESTART_DELAY = 2.5
+/** Tur bitip (kazanan belli olunca ya da herkes ölünce) yeni tur başlamadan önce beklenen süre, saniye */
+export const ROUND_RESTART_DELAY = 4
+/** Bir oyuncunun sırasının uzunluğu, saniye. Ateş edilince sayaç durur. */
+export const TURN_TIME = 20
+/** Mermi bittikten sonra sıra geçmeden önce minimum bekleme (patlama etkileri otursun) */
+export const TURN_SETTLE_TIME = 0.8
+/** Biri havada/düşerken sıra en fazla bu kadar beklenir */
+export const TURN_SETTLE_MAX = 3
 /** Sunucu/simülasyon tick hızı */
 export const TICK_RATE = 60

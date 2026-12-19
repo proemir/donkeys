@@ -79,10 +79,17 @@ export class Character {
     this.inputJump = pressed
   }
 
-  update(dt: number, terrain: Terrain) {
+  /**
+   * `canAct` false ise (sıra başkasında ya da ateş edildi) girdiler yok sayılır;
+   * yerçekimi yine işler, karakter olduğu yerde düşer.
+   */
+  update(dt: number, terrain: Terrain, canAct = true) {
+    if (!canAct) this.jumpQueued = false
+    const inputDx = canAct ? this.inputDx : 0
+    const inputJump = canAct && this.inputJump
     const grounded = this.isGrounded(terrain)
     if (grounded) this.airJumpsLeft = MAX_AIR_JUMPS
-    this.moveX(this.inputDx * PLAYER_SPEED * dt, grounded, terrain)
+    this.moveX(inputDx * PLAYER_SPEED * dt, grounded, terrain)
 
     // zıplama: yerde normal, havada kalan ek zıplama hakkı varsa çift zıplama
     if (this.jumpQueued) {
@@ -95,7 +102,7 @@ export class Character {
       }
     }
     // tuş bırakıldıysa yükseliş kısa kesilir: basış süresi zıplama yüksekliğini belirler
-    if (!this.inputJump && this.vy < -JUMP_MIN_SPEED) this.vy = -JUMP_MIN_SPEED
+    if (!inputJump && this.vy < -JUMP_MIN_SPEED) this.vy = -JUMP_MIN_SPEED
 
     this.vy += GRAVITY * dt
     this.moveY(this.vy * dt, terrain)
@@ -104,6 +111,11 @@ export class Character {
   /** Namlu ucundan, verilen açıyla ve güçle (0..1) bir mermi üretir. */
   shoot(aim: number, power: number, projectileId: string): Projectile {
     this.aim = aim
+    return this.makeProjectile(aim, power, projectileId)
+  }
+
+  /** `shoot` ile aynı mermiyi üretir ama karakteri değiştirmez (bot simülasyonu için). */
+  makeProjectile(aim: number, power: number, projectileId: string): Projectile {
     const cos = Math.cos(aim)
     const sin = Math.sin(aim)
     const speed = powerToSpeed(power)
@@ -130,7 +142,7 @@ export class Character {
     return false
   }
 
-  private isGrounded(terrain: Terrain): boolean {
+  isGrounded(terrain: Terrain): boolean {
     return this.hits(this.x, this.y + 1, terrain)
   }
 
