@@ -203,7 +203,7 @@ export class Game {
     const myTurn = turn.phase === 'waiting' || (turn.phase === 'active' && turn.currentId === this.playerId)
     for (const p of this.state.players) {
       this.characters.draw(ctx, p, turn.phase === 'active' && turn.currentId === p.id)
-      if (p.id !== this.playerId || p.hp <= 0 || !myTurn) continue
+      if (p.id !== this.playerId || p.hp <= 0 || !myTurn || turn.shotUsed) continue
       // güç göstergesi sadece kendi karakterinde ve sıra sendeyken: şarj modunda tık
       // basılıyken, mesafe modunda hep (mouse'u yaklaştırıp uzaklaştırdıkça değişir)
       if (this.shotMode === 'distance') this.chargeBar.draw(ctx, p, this.power(0))
@@ -219,8 +219,8 @@ export class Game {
     if (me && me.hp > 0 && myTurnOrFired) {
       const free = turn.phase === 'waiting'
       const available = {
-        // silah havadayken de kullanılır, ama ateşten sonra biter
-        weapon: myTurn,
+        // silah havadayken de kullanılır, ama turda tek atış hakkı var
+        weapon: myTurn && !turn.shotUsed,
         // uzak zıplama: hakkı olmalı ve yerde olmalı
         leap: myTurn && me.grounded && (free || turn.leapsLeft > 0),
       }

@@ -37,8 +37,8 @@ export interface MapInfo {
 
 /**
  * waiting: rakip yok, serbest atış (tur sistemi kapalı).
- * active: sıradaki oyuncu hareket edip nişan alabilir, süre işliyor.
- * resolving: ateş edildi, mermi/patlama/düşme bitene kadar kimse bir şey yapamaz.
+ * active: sıradaki oyuncu süre bitene kadar hareket edebilir, tek atışını yapabilir.
+ * resolving: sıra bitti, mermi/patlama/düşme bitene kadar kimse bir şey yapamaz.
  * over: tur bitti (kazanan belli ya da berabere), yeni tur bekleniyor.
  */
 export type TurnPhase = 'waiting' | 'active' | 'resolving' | 'over'
@@ -53,6 +53,8 @@ export interface TurnState {
   winnerId: PlayerId | null
   /** Sıradaki oyuncunun bu turda kalan uzak zıplama hakkı */
   leapsLeft: number
+  /** Sıradaki oyuncu bu turdaki atışını yaptı mı? (turda tek atış) */
+  shotUsed: boolean
 }
 
 export interface WorldState {

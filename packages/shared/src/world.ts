@@ -41,8 +41,9 @@ export interface WorldOptions {
  * Şimdilik tarayıcıda (LocalGameClient), online'da sunucuda aynen çalışır.
  *
  * Sıra tabanlı akış (en az 2 karakter varken):
- *   active    sıradaki oyuncu TURN_TIME saniye içinde yürür/zıplar/nişan alır, bir kez ateş eder
- *   resolving ateşten sonra mermi bitip herkes yere oturana kadar bekler, sonra sıra geçer
+ *   active    sıradaki oyuncu TURN_TIME saniye boyunca yürür/zıplar/nişan alır, bir kez ateş eder
+ *             (atıştan sonra da süre bitene kadar hareket edebilir)
+ *   resolving süre bitince mermi bitip herkes yere oturana kadar bekler, sonra sıra geçer
  *   over      tek kişi kalınca (ya da kimse kalmayınca) kazanan duyurulur, sonra yeni harita
  * Tek karakter varken `waiting`: tur sistemi kapalı, serbest atış.
  */
@@ -60,6 +61,7 @@ export class World {
   private currentId: PlayerId | null = null
   private timeLeft = 0
   private leapsLeft = LEAPS_PER_TURN
+  private shotUsed = false
   private winnerId: PlayerId | null = null
   /** resolving'de mermiler bittikten sonra geçen süre */
   private resolveIdle = 0
@@ -87,6 +89,7 @@ export class World {
       timeLeft: this.timeLeft,
       winnerId: this.winnerId,
       leapsLeft: this.leapsLeft,
+      shotUsed: this.shotUsed,
     }
   }
 
@@ -154,13 +157,13 @@ export class World {
     return this.phase === 'active' && character.id === this.currentId
   }
 
+  /** Turda tek atış hakkı var; atıştan sonra süre bitene kadar hareket serbest. */
   private fire(character: Character, aim: number, power: number) {
-    this.projectiles.push(character.shoot(aim, power, `b${this.nextProjectileId++}`))
     if (this.phase === 'active') {
-      // ateş edildi: hareket kilitlenir, mermi ve sonuçları bitene kadar beklenir
-      this.phase = 'resolving'
-      this.resolveIdle = 0
+      if (this.shotUsed) return
+      this.shotUsed = true
     }
+    this.projectiles.push(character.shoot(aim, power, `b${this.nextProjectileId++}`))
   }
 
   /** Simülasyonu `dt` saniye ilerletir. Oluşan olayları (çukur, yeni tur vb.) döndürür. */
@@ -208,7 +211,10 @@ export class World {
     const enemies = [...this.characters.values()].filter((c) => c.alive && c.id !== me.id)
     const action = brain.update(dt, me, enemies, this.terrain)
     me.setInput(action.dx, false, action.aim)
-    if (action.fire) this.fire(me, action.fire.aim, action.fire.power)
+    if (action.fire) {
+      this.fire(me, action.fire.aim, action.fire.power)
+      this.timeLeft = 0 // bot atıştan sonra beklemez, sırası biter
+    }
   }
 
   /** Sıra, kazanan ve yeni tur kurallarını işletir. */
@@ -240,7 +246,7 @@ export class World {
         this.timeLeft = Math.max(0, this.timeLeft - dt)
         const current = this.characterOf(this.currentId)
         if (alive.length <= 1) this.finishRound(alive)
-        else if (!current?.alive || this.timeLeft <= 0) this.nextTurn(alive)
+        else if (!current?.alive || this.timeLeft <= 0) this.endTurn()
         break
       }
       case 'resolving': {
@@ -264,6 +270,12 @@ export class World {
     }
   }
 
+  /** Süre bitti: kimse bir şey yapamaz, mermi ve düşenler yerine oturunca sıra geçer. */
+  private endTurn() {
+    this.phase = 'resolving'
+    this.resolveIdle = 0
+  }
+
   /** Sırayı, eklenme sırasına göre bir sonraki canlı oyuncuya verir. */
   private nextTurn(alive: Character[]) {
     const order = [...this.characters.keys()]
@@ -283,6 +295,7 @@ export class World {
     this.currentId = id
     this.timeLeft = TURN_TIME
     this.leapsLeft = LEAPS_PER_TURN
+    this.shotUsed = false
     this.resolveIdle = 0
     this.bots.get(id)?.reset()
   }
