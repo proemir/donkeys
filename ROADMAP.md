@@ -49,9 +49,38 @@ Bitti sayılması için: herkese açık bir linkten iki kişi aynı maçta oynay
 Şu an tek bir oda var, herkes aynı maça düşer.
 
 - [ ] Oda oluştur / koda göre katıl.
-- [ ] Oyuncu listesi, skor tablosu, kaç round kazandığı.
+- [ ] Oyuncu listesi (maç içinde kimler var, kimin sırası). Skor için aşağıdaki "Skor tablosu" maddesine bak.
 - [ ] Bot zorluğu ayarı (şu an hareketsiz hedefe ~%94 isabet, çok sert).
 - [ ] Oyuncuya özel renk / karakter görünümü.
+
+## 3b. Sohbet, takımlar ve skor tablosu
+
+### Sohbet (chat)
+
+- [ ] Maç içi metin sohbeti: mesaj yazma kutusu, son mesajların oyun üstünde kısa süre görünmesi.
+- [ ] Sunucu tarafı: yeni `chat` mesajı, uzunluk sınırı (örn. 120 karakter), hız sınırı (spam), HTML/kontrol karakteri temizleme. İstemci metni asla HTML olarak yerleştirmemeli (canvas ya da `textContent`).
+- [ ] Klavye çakışması: yazarken hareket/skill tuşları (WASD, 1-5, Enter) tetiklenmemeli. Enter ile sohbeti aç/gönder, Esc ile kapat. Not: Enter şu an "sırayı bitir" tuşu.
+- [ ] Sonra: sistem mesajları ("X öldü", "Y kamehameha kullandı"), takım sohbeti (takım sistemi gelince), kullanıcı engelleme/sessize alma.
+- [ ] Karar: sohbet geçmişi kaydedilsin mi (veritabanı) ya da sadece maç boyunca bellekte mi.
+
+### Takım sistemi
+
+Şu an herkes herkese karşı (son hayatta kalan kazanır).
+
+- [ ] Takım modu: oyuncular 2+ takıma ayrılır, bir takımda biri hayattaysa takım yaşar, son takım kazanır.
+- [ ] Takım seçimi: oda kurarken ya da lobi ekranında, dengeli otomatik atama seçeneği.
+- [ ] Dost ateşi: aynı takıma hasar verilsin mi (ayar). Savrulma ve kamehameha dost ateşinde nasıl davranacak karar bekliyor.
+- [ ] Sıra düzeni: takımlar arası sırayla mı, oyuncu eklenme sırasıyla mı (şu an eklenme sırası).
+- [ ] Takım renkleri: karakter çerçevesi ve sıra oku takım rengini göstersin.
+- [ ] Botlar takıma katılabilsin (takım dengesi için).
+- [ ] Gerekenler: oyuncu durumuna `team` alanı, protokolde takım seçimi mesajı, kazanma kuralının genelleştirilmesi (`World` içindeki "son hayatta kalan" mantığı).
+
+### Skor tablosu (scoreboard)
+
+- [ ] Her oyuncu için: round galibiyeti, öldürme, verilen hasar, hayatta kalma. Takım modunda takım toplamı.
+- [ ] Tab tuşuyla aç/kapa, round sonu ekranında otomatik göster.
+- [ ] Sunucu tutar ve her round sonunda yayınlar. Oyuncu çıkıp girince skoru ne olacak (isme göre mi, bağlantıya göre mi) karar bekliyor.
+- [ ] Skorun kalıcı olması (günlük/haftalık liderlik tablosu) istenirse hesap ve veritabanı gerekir, ilk sürümde maç boyunca bellekte.
 
 ## 4. Oyun dengesi ve eksikler
 
@@ -93,6 +122,9 @@ Bu madde deploy ve oda sisteminden sonra gelir: veritabanı ve API barındırma 
 | İstemci barındırma | GitHub Pages / Cloudflare Pages / Vercel / sunucuyla aynı | bekliyor |
 | Alan adı | ücretsiz alt alan adı / satın alınan alan adı | bekliyor |
 | Oda sistemi | tek oda / kodlu odalar | sonraki adım |
+| Sohbet geçmişi | bellekte (maç boyu) / veritabanında | bekliyor |
+| Dost ateşi | açık / kapalı / ayarlanabilir | bekliyor |
+| Skor kalıcılığı | maç boyu bellekte / kalıcı (hesap gerekir) | bekliyor |
 | Harita veritabanı | SQLite / Postgres / barındırılan servis | bekliyor |
 | Harita sahipliği | hesapsız (link) / hesaplı | bekliyor |
 
