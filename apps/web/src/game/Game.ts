@@ -214,8 +214,21 @@ export class Game {
     if (myTurn && !this.wasMyTurn) this.skill = 'weapon'
     this.wasMyTurn = myTurn
 
+    // Skill çubuğu sıra bendeyken (ateş ettikten sonra da, karartılmış) görünür.
+    const myTurnOrFired = myTurn || (turn.phase === 'resolving' && turn.currentId === this.playerId)
+    if (me && me.hp > 0 && myTurnOrFired) {
+      const free = turn.phase === 'waiting'
+      const available = {
+        // silah havadayken de kullanılır, ama ateşten sonra biter
+        weapon: myTurn,
+        // uzak zıplama: hakkı olmalı ve yerde olmalı
+        leap: myTurn && me.grounded && (free || turn.leapsLeft > 0),
+      }
+      // seçili skill kullanılamaz hale gelince silaha dön (örn. havadayken)
+      if (this.skill === 'leap' && !available.leap) this.skill = 'weapon'
+      drawSkillBar(ctx, this.skill, available, turn.leapsLeft)
+    }
     this.drawTurnBanner(ctx, me?.hp ?? 1)
-    if (myTurn && (me?.hp ?? 0) > 0) drawSkillBar(ctx, this.skill, turn.leapsLeft)
 
     ctx.fillStyle = '#666'
     ctx.font = '11px system-ui, sans-serif'

@@ -6,11 +6,23 @@ const CHIP_Y = 46
 const CHIP_H = 26
 const PURPLE = '#a77bf3'
 
+/** Hangi skill şu an kullanılamıyor (karartılır). */
+export interface SkillAvailability {
+  weapon: boolean
+  leap: boolean
+}
+
 /**
  * Üst ortada skill çubuğu: [1 Silah] [2 Zıplama ● ●].
- * Seçili skill mor çerçeveli. Zıplama hakkı kalan kadar dolu daire gösterir.
+ * Seçili skill mor çerçeveli, kullanılamayanlar karartılır. Zıplama hakkı kalan
+ * kadar dolu daire gösterir.
  */
-export function drawSkillBar(ctx: CanvasRenderingContext2D, selected: Skill, leapsLeft: number) {
+export function drawSkillBar(
+  ctx: CanvasRenderingContext2D,
+  selected: Skill,
+  available: SkillAvailability,
+  leapsLeft: number,
+) {
   const chips: { skill: Skill; label: string; width: number }[] = [
     { skill: 'weapon', label: '1  Silah', width: 84 },
     { skill: 'leap', label: '2  Zıplama', width: 84 + LEAPS_PER_TURN * 18 },
@@ -19,13 +31,15 @@ export function drawSkillBar(ctx: CanvasRenderingContext2D, selected: Skill, lea
   const total = chips.reduce((sum, c) => sum + c.width, 0) + gap * (chips.length - 1)
   let x = (WORLD_WIDTH - total) / 2
 
+  ctx.save()
   ctx.font = '13px system-ui, sans-serif'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   for (const chip of chips) {
-    const active = chip.skill === selected
-    const disabled = chip.skill === 'leap' && leapsLeft <= 0
+    const usable = available[chip.skill]
+    const active = chip.skill === selected && usable
 
+    ctx.globalAlpha = usable ? 1 : 0.3 // kullanılamayan skill karartılır
     ctx.beginPath()
     ctx.roundRect(x, CHIP_Y, chip.width, CHIP_H, 6)
     ctx.fillStyle = active ? 'rgba(167, 123, 243, 0.18)' : 'rgba(0, 0, 0, 0.35)'
@@ -34,7 +48,7 @@ export function drawSkillBar(ctx: CanvasRenderingContext2D, selected: Skill, lea
     ctx.lineWidth = 1.5
     ctx.stroke()
 
-    ctx.fillStyle = disabled ? '#666' : active ? '#fff' : '#bbb'
+    ctx.fillStyle = active ? '#fff' : '#bbb'
     ctx.fillText(chip.label, x + 10, CHIP_Y + CHIP_H / 2 + 1)
 
     if (chip.skill === 'leap') {
@@ -47,7 +61,7 @@ export function drawSkillBar(ctx: CanvasRenderingContext2D, selected: Skill, lea
           ctx.fillStyle = PURPLE
           ctx.fill()
         } else {
-          ctx.strokeStyle = '#666'
+          ctx.strokeStyle = '#888'
           ctx.lineWidth = 1.5
           ctx.stroke()
         }
@@ -55,5 +69,5 @@ export function drawSkillBar(ctx: CanvasRenderingContext2D, selected: Skill, lea
     }
     x += chip.width + gap
   }
-  ctx.textBaseline = 'alphabetic'
+  ctx.restore()
 }

@@ -9,6 +9,8 @@ export interface Player {
   aim: number
   /** Can, 0..PLAYER_MAX_HP. 0 = ölü. */
   hp: number
+  /** Yere basıyor mu? (Uzak zıplama sadece yerdeyken kullanılabilir, arayüz bunu gösterir.) */
+  grounded: boolean
 }
 
 export interface Projectile {

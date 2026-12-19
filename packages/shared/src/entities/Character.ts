@@ -36,6 +36,10 @@ export class Character {
   private vy = 0
   /** Normal zıplama yükselişte mi (tuş bırakılınca kısalabilir). Uzak zıplama kısalmaz. */
   private jumping = false
+  /** Uzak zıplamayla havada: yere inene kadar normal/çift zıplama çalışmaz. */
+  private leaping = false
+  /** Son tick sonunda yere basıyor muydu (istemciye bildirilir). */
+  private onGround = true
   private inputDx = 0
   private inputJump = false
   /** Zıplama tuşuna yeni basıldı, bir sonraki tick'te işlenecek. */
@@ -70,6 +74,8 @@ export class Character {
     this.vx = 0
     this.vy = 0
     this.jumping = false
+    this.leaping = false
+    this.onGround = false
     this.inputDx = 0
     this.inputJump = false
     this.jumpQueued = false
@@ -95,6 +101,7 @@ export class Character {
     const inputJump = canAct && this.inputJump
     const grounded = this.isGrounded(terrain)
     if (grounded) this.airJumpsLeft = MAX_AIR_JUMPS
+    if (grounded && this.vy >= 0) this.leaping = false // yere indi, uzak zıplama bitti
 
     // uzak zıplamadan kalan yatay hız: havada sabit, yere değince hızla söner
     if (grounded && this.vy >= 0) {
@@ -107,7 +114,9 @@ export class Character {
     // zıplama: yerde normal, havada kalan ek zıplama hakkı varsa çift zıplama
     if (this.jumpQueued) {
       this.jumpQueued = false
-      if (this.isGrounded(terrain)) {
+      if (this.leaping) {
+        // uzak zıplama sürerken normal zıplama çalışmaz
+      } else if (this.isGrounded(terrain)) {
         this.vy = -JUMP_SPEED
         this.jumping = true
       } else if (this.airJumpsLeft > 0) {
@@ -122,6 +131,7 @@ export class Character {
 
     this.vy += GRAVITY * dt
     this.moveY(this.vy * dt, terrain)
+    this.onGround = this.isGrounded(terrain)
   }
 
   /** Uzak zıplama: verilen yöne, güce (0..1) göre fırlar. Mermiden çok daha yavaş. */
@@ -131,6 +141,7 @@ export class Character {
     this.vx = Math.cos(aim) * speed
     this.vy = Math.sin(aim) * speed
     this.jumping = false
+    this.leaping = true
   }
 
   /** Namlu ucundan, verilen açıyla ve güçle (0..1) bir mermi üretir. */
@@ -155,7 +166,15 @@ export class Character {
   }
 
   toState(): Player {
-    return { id: this.id, name: this.name, x: this.x, y: this.y, aim: this.aim, hp: this.hp }
+    return {
+      id: this.id,
+      name: this.name,
+      x: this.x,
+      y: this.y,
+      aim: this.aim,
+      hp: this.hp,
+      grounded: this.onGround,
+    }
   }
 
   /** Top (cx, cy) konumunda zemine değiyor mu? */
