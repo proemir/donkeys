@@ -63,6 +63,21 @@ Bitti sayılması için: herkese açık bir linkten iki kişi aynı maçta oynay
 - [ ] Ses efektleri ve basit müzik.
 - [ ] Mobil / dokunmatik kontrol (ileride Android ihtimali var).
 
+## 4b. Harita editörü (map creator) ve veritabanı
+
+Oyuncular kendi haritalarını çizip kaydedebilsin, maçlarda rastgele harita yerine seçilebilsin. Haritalar bir veritabanında tutulur. (Şu an harita her roundda `seed` ile rastgele üretiliyor, kayıt yok.)
+
+Fikir ve sorular:
+
+- [ ] Editör sayfası: arazi şeklini fırçayla çizme/silme (piksel maskesi 1280×720), başlangıç noktaları, önizleme ve "dene" butonu.
+- [ ] Harita formatı: seed yerine kayıtlı maske (sıkıştırılmış bit dizisi ya da yüksekliklerden oluşan dizi + oyulmuş bölgeler). Sunucu ve istemci aynı haritayı aynı şekilde kurmalı (şimdi `MapInfo{seed, craters}`; kayıtlı harita için başlangıç şekli tanımı gerekir).
+- [ ] Veritabanı seçimi (karar bekliyor): SQLite / Postgres / bir barındırılan servis (Supabase, Turso vb.). Hesaplar yoksa harita sahipliği nasıl olacak (isimsiz paylaşım, link ile)?
+- [ ] Sunucuya API: harita kaydet, listele, getir. Boyut ve içerik doğrulaması (sunucu kötü niyetli girdiye dayanıklı olmalı).
+- [ ] Maç kurarken harita seçimi (rastgele ya da kayıtlı), oda sistemiyle birlikte (bölüm 3).
+- [ ] Haritaya ad, kullanım sayısı, beğeni; başlangıç için sadece liste.
+
+Bu madde deploy ve oda sisteminden sonra gelir: veritabanı ve API barındırma kararına bağlı.
+
 ## 5. Altyapı ve kalite
 
 - [ ] Test altyapısı: şu an testler geçici betikler. Ortak oyun mantığı için kalıcı birim testleri (`packages/shared`).
@@ -78,6 +93,8 @@ Bitti sayılması için: herkese açık bir linkten iki kişi aynı maçta oynay
 | İstemci barındırma | GitHub Pages / Cloudflare Pages / Vercel / sunucuyla aynı | bekliyor |
 | Alan adı | ücretsiz alt alan adı / satın alınan alan adı | bekliyor |
 | Oda sistemi | tek oda / kodlu odalar | sonraki adım |
+| Harita veritabanı | SQLite / Postgres / barındırılan servis | bekliyor |
+| Harita sahipliği | hesapsız (link) / hesaplı | bekliyor |
 
 ## Bilinen sınırlar
 
