@@ -235,7 +235,7 @@ export class Game {
       // silah atıştan sonra kullanılamaz; uzak zıplama yerdeyken ve hakkı varken kullanılabilir
       if ((this.skill === 'weapon' || this.skill === 'cluster') && turn.shotUsed) continue
       if (this.skill === 'leap' && (!p.grounded || (turn.phase === 'active' && turn.leapsLeft <= 0))) continue
-      const kind = this.skill === 'leap' ? 'leap' : 'shot'
+      const kind = this.skill === 'leap' ? 'leap' : this.skill === 'cluster' ? 'cluster' : 'shot'
       if (this.shotMode === 'distance') this.chargeBar.draw(ctx, p, this.power(0), kind)
       else if (charge !== null) this.chargeBar.draw(ctx, p, chargeRatio(charge), kind)
     }

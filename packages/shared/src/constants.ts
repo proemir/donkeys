@@ -76,6 +76,8 @@ export const BEAM_VISIBLE_TIME = 0.4
 /** Parçalanan mermi (skill): round başına hak, parça sayısı ve parçanın normal mermiye göre gücü */
 export const CLUSTERS_PER_ROUND = 10
 export const CLUSTER_PIECES = 5
+/** Parçalanan mermi normal mermiden bu kadar daha yavaş uçar (hız çarpanı) */
+export const CLUSTER_SPEED_FACTOR = 0.7
 export const CLUSTER_PIECE_STRENGTH = 0.3
 /** Parçalar yatayda bu hız farkıyla yelpazelenir (piksel / saniye), aşağı doğru yağar */
 export const CLUSTER_SPREAD_SPEED = 90

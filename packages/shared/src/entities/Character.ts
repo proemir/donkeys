@@ -7,6 +7,7 @@ import {
   MAX_AIR_JUMPS,
   MUZZLE_DISTANCE,
   CLUSTERS_PER_ROUND,
+  CLUSTER_SPEED_FACTOR,
   PLAYER_MAX_HP,
   PLAYER_RADIUS,
   PLAYER_SPEED,
@@ -200,7 +201,7 @@ export class Character {
   makeProjectile(aim: number, power: number, projectileId: string, kind: ProjectileKind = 'normal'): Projectile {
     const cos = Math.cos(aim)
     const sin = Math.sin(aim)
-    const speed = powerToSpeed(power)
+    const speed = powerToSpeed(power) * (kind === 'cluster' ? CLUSTER_SPEED_FACTOR : 1)
     return new Projectile(
       projectileId,
       this.id,

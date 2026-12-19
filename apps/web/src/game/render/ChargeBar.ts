@@ -1,4 +1,5 @@
 import {
+  CLUSTER_SPEED_FACTOR,
   GRAVITY,
   MUZZLE_DISTANCE,
   powerToLeapSpeed,
@@ -17,10 +18,13 @@ const SIM_DT = 1 / 120
  * Uzak zıplamada eğri karakter merkezinden, zıplama hızıyla başlar.
  */
 export class ChargeBar {
-  draw(ctx: CanvasRenderingContext2D, p: Player, ratio: number, kind: 'shot' | 'leap' = 'shot') {
+  draw(ctx: CanvasRenderingContext2D, p: Player, ratio: number, kind: 'shot' | 'leap' | 'cluster' = 'shot') {
     const dirX = Math.cos(p.aim)
     const dirY = Math.sin(p.aim)
-    const speed = kind === 'leap' ? powerToLeapSpeed(ratio) : powerToSpeed(ratio)
+    const speed =
+      kind === 'leap'
+        ? powerToLeapSpeed(ratio)
+        : powerToSpeed(ratio) * (kind === 'cluster' ? CLUSTER_SPEED_FACTOR : 1)
     const start = kind === 'leap' ? 0 : MUZZLE_DISTANCE + 4
     let x = p.x + dirX * start
     let y = p.y + dirY * start
