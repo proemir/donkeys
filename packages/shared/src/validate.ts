@@ -36,6 +36,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
         : null
     case 'split':
       return { type: 'split' }
+    case 'speed':
+      return isNumber(m.value) ? { type: 'speed', value: m.value } : null
     case 'spectate':
       return { type: 'spectate' }
     case 'beam':

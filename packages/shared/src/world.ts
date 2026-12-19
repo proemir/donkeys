@@ -135,6 +135,8 @@ export class World {
           { type: 'joined', playerId: character.id, state: this.state(), map: this.mapInfo() },
         ]
       }
+      case 'speed':
+        return [] // sunucu işler (mayhem hızı dünyanın değil, sunucunun ayarı)
       case 'spectate': {
         // karakter eklemeden sadece izleyici: playerId boş
         return [{ type: 'joined', playerId: '', state: this.state(), map: this.mapInfo() }]
@@ -257,7 +259,7 @@ export class World {
     const character = new Character(id, name, spawn.x, spawn.y)
     if (this.mayhem) character.color = MAYHEM_COLORS[this.characters.size % MAYHEM_COLORS.length]
     this.characters.set(id, character)
-    if (isBot) this.bots.set(id, new BotBrain())
+    if (isBot) this.bots.set(id, new BotBrain(this.mayhem))
     return character
   }
 
@@ -351,16 +353,35 @@ export class World {
 
   /** Sırası botta ise: nişan alır, gerekirse yürür, vakti gelince ateş eder. */
   private runBot(dt: number) {
+    // uçmakta olan parçalanan mermisini doğru anda bölmek (sıra bitmiş olsa da)
+    if (this.mayhem) {
+      for (const projectile of this.projectiles) {
+        if (projectile.kind !== 'cluster') continue
+        const brain = this.bots.get(projectile.owner)
+        const owner = this.characters.get(projectile.owner)
+        if (!brain || !owner?.alive) continue
+        const enemies = [...this.characters.values()].filter((c) => c.alive && c.id !== owner.id)
+        if (brain.wantsSplit(projectile, enemies, owner)) this.split(owner.id)
+      }
+    }
+
     if (this.phase !== 'active' || this.currentId === null) return
     const brain = this.bots.get(this.currentId)
     const me = this.characters.get(this.currentId)
     if (!brain || !me?.alive) return
     const enemies = [...this.characters.values()].filter((c) => c.alive && c.id !== me.id)
     const action = brain.update(dt, me, enemies, this.terrain)
-    me.setInput(action.dx, false, action.aim)
+    me.setInput(action.dx, action.jump, action.aim)
+    if (action.leap) this.handle(me.id, { type: 'leap', ...action.leap })
+    if (action.dig !== null) this.handle(me.id, { type: 'dig', aim: action.dig })
     if (action.fire) {
-      this.fire(me, action.fire.aim, action.fire.power)
-      this.timeLeft = 0 // bot atıştan sonra beklemez, sırası biter
+      const { aim, power, kind } = action.fire
+      if (kind === 'beam') this.handle(me.id, { type: 'beam', aim })
+      else if (kind === 'cluster') this.handle(me.id, { type: 'cluster', aim, power })
+      else this.fire(me, aim, power)
+      // normal ve kamehameha atışı sırayı hemen bitirir; parçalanan mermi bölünene kadar uçar,
+      // sıra bitince mermi yok olana dek beklenir (resolving)
+      this.timeLeft = 0
     }
   }
 

@@ -85,6 +85,8 @@ export const CLUSTER_SPREAD_SPEED = 90
 export const CLUSTER_DROP_SPEED = 150
 /** Mayhem modu: bot sayısı ve karakterleri birbirinden ayıran renkler */
 export const MAYHEM_BOTS = 10
+/** Mayhem oyun hızı sınırı (1x…5x): her gerçek tick'te bu kadar simülasyon adımı çalışır */
+export const MAYHEM_MAX_SPEED = 5
 export const MAYHEM_COLORS = [
   '#ff5a5a',
   '#ff9f43',

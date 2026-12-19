@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { Server } from 'socket.io'
 import {
   MAYHEM_BOTS,
+  MAYHEM_MAX_SPEED,
   TICK_RATE,
   World,
   parseClientMessage,
@@ -58,6 +59,13 @@ io.on('connection', (socket) => {
       return
     }
 
+    if (msg.type === 'speed') {
+      if (!spectating) return // sadece mayhem izleyicileri hızı değiştirebilir
+      mayhemSpeed = Math.max(1, Math.min(MAYHEM_MAX_SPEED, Math.round(msg.value)))
+      sendMayhemStats() // yeni hız herkese hemen yansısın
+      return
+    }
+
     if (msg.type === 'join') {
       if (playerId) return // zaten oyunda
       const [joined] = world.handle(null, msg)
@@ -85,6 +93,22 @@ const roomSize = (name: string) => io.sockets.adapter.rooms.get(name)?.size ?? 0
 
 /** Mayhem tick süreleri: her saniye ortalama ve en uzun süre izleyicilere (performans ölçümü) gider. */
 const mayhemStats = { total: 0, max: 0, count: 0, since: performance.now() }
+/** Mayhem oyun hızı (1…5): tek ortak dünya olduğundan tüm izleyiciler için geçerli. */
+let mayhemSpeed = 1
+let lastAvgMs = 0
+let lastMaxMs = 0
+
+function sendMayhemStats() {
+  const state = mayhemWorld.state()
+  send(io.to(MAYHEM_ROOM), {
+    type: 'stats',
+    speed: mayhemSpeed,
+    tickAvgMs: lastAvgMs,
+    tickMaxMs: lastMaxMs,
+    players: state.players.length,
+    projectiles: state.projectiles.length,
+  })
+}
 
 // Oyun döngüsü: dünyaları ilerlet, olayları ve güncel durumu odalarına yayınla.
 let last = performance.now()
@@ -98,24 +122,21 @@ setInterval(() => {
   send(room, { type: 'state', state: world.state() })
 
   if (roomSize(MAYHEM_ROOM) > 0) {
+    // hız N ise bu gerçek tick'te N simülasyon adımı çalışır (fizik adımı küçük kalır)
     const start = performance.now()
-    const mayhemEvents = mayhemWorld.tick(dt)
+    const mayhemEvents: ServerMessage[] = []
+    for (let step = 0; step < mayhemSpeed; step++) mayhemEvents.push(...mayhemWorld.tick(dt))
     const ms = performance.now() - start
     mayhemStats.total += ms
     mayhemStats.max = Math.max(mayhemStats.max, ms)
     mayhemStats.count++
     const watchers = io.to(MAYHEM_ROOM)
     for (const event of mayhemEvents) send(watchers, event)
-    const state = mayhemWorld.state()
-    send(watchers, { type: 'state', state })
+    send(watchers, { type: 'state', state: mayhemWorld.state() })
     if (performance.now() - mayhemStats.since >= 1000) {
-      send(watchers, {
-        type: 'stats',
-        tickAvgMs: mayhemStats.total / Math.max(1, mayhemStats.count),
-        tickMaxMs: mayhemStats.max,
-        players: state.players.length,
-        projectiles: state.projectiles.length,
-      })
+      lastAvgMs = mayhemStats.total / Math.max(1, mayhemStats.count)
+      lastMaxMs = mayhemStats.max
+      sendMayhemStats()
       mayhemStats.total = 0
       mayhemStats.max = 0
       mayhemStats.count = 0

@@ -102,6 +102,8 @@ export type ClientMessage =
   | { type: 'endTurn' }
   /** Karakter olmadan sadece izle (mayhem odası). Cevap: playerId'si boş `joined`. */
   | { type: 'spectate' }
+  /** Mayhem oyun hızını değiştirir (1..5, tam sayı). Sadece izleyiciler, herkes için geçerli. */
+  | { type: 'speed'; value: number }
   /** Oyundan ayrıl: karakter dünyadan kaldırılır. */
   | { type: 'leave' }
 
@@ -113,5 +115,5 @@ export type ServerMessage =
   | { type: 'round'; state: WorldState; map: MapInfo }
   /** Zeminde delik açıldı. blast: mermi patlaması (halka efekti gösterilir), değilse kazma. */
   /** Sunucu performans ölçümü (mayhem odasına her saniye): son saniyedeki tick süreleri. */
-  | { type: 'stats'; tickAvgMs: number; tickMaxMs: number; players: number; projectiles: number }
+  | { type: 'stats'; speed: number; tickAvgMs: number; tickMaxMs: number; players: number; projectiles: number }
   | ({ type: 'crater'; blast: boolean } & Crater)

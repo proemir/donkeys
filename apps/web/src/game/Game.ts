@@ -80,6 +80,16 @@ export class Game {
       if (code === 'Digit3' || code === 'Numpad3') this.skill = 'dig'
       if (code === 'Digit4' || code === 'Numpad4') this.skill = 'beam'
       if (code === 'Digit5' || code === 'Numpad5') this.skill = 'cluster'
+      // mayhem izleme: +/- ya da ] / [ ile oyun hızı (1x…5x)
+      if (this.stats) {
+        const speed = this.stats.speed
+        if (code === 'Equal' || code === 'NumpadAdd' || code === 'BracketRight') {
+          client.send({ type: 'speed', value: speed + 1 })
+        }
+        if (code === 'Minus' || code === 'NumpadSubtract' || code === 'BracketLeft') {
+          client.send({ type: 'speed', value: speed - 1 })
+        }
+      }
       if (code === 'Enter' || code === 'NumpadEnter') {
         // atışını yaptıysan kalan süreyi beklemeden sırayı bitir (sunucu da doğrular)
         const { turn } = this.state
@@ -284,6 +294,8 @@ export class Game {
         54,
       )
       ctx.fillText(`${s.players} oyuncu · ${s.projectiles} mermi`, 10, 70)
+      ctx.fillStyle = '#ffd93d'
+      ctx.fillText(`Oyun hızı ${s.speed}x  (+ / - ile değiştir)`, 10, 86)
     }
 
     ctx.fillStyle = '#666'
