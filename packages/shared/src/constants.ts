@@ -83,5 +83,21 @@ export const CLUSTER_PIECE_STRENGTH = 0.3
 export const CLUSTER_SPREAD_SPEED = 90
 /** Parçaların en az bu hızla aşağı düşmeye başlaması (piksel / saniye) */
 export const CLUSTER_DROP_SPEED = 150
+/** Mayhem modu: bot sayısı ve karakterleri birbirinden ayıran renkler */
+export const MAYHEM_BOTS = 10
+export const MAYHEM_COLORS = [
+  '#ff5a5a',
+  '#ff9f43',
+  '#ffd93d',
+  '#a3e635',
+  '#34d399',
+  '#2dd4bf',
+  '#38bdf8',
+  '#6366f1',
+  '#c084fc',
+  '#f472b6',
+  '#e2e8f0',
+  '#b45309',
+]
 /** Sunucu/simülasyon tick hızı */
 export const TICK_RATE = 60

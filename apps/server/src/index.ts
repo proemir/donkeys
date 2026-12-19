@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { Server } from 'socket.io'
 import {
+  MAYHEM_BOTS,
   TICK_RATE,
   World,
   parseClientMessage,
@@ -14,8 +15,10 @@ const CORS_ORIGIN = process.env.CORS_ORIGIN ?? '*'
 /** Bir tick'te işlenebilecek en uzun süre: sunucu takılırsa fizik patlamasın. */
 const MAX_DT = 0.1
 
-// Şimdilik tek dünya, herkes aynı oyunda.
+// Ana dünya: oyuncular burada oynar.
 const world = new World()
+// Mayhem dünyası: 10 bot birbirine karşı oynar, bağlananlar izler. Kimse izlemiyorsa çalıştırılmaz.
+const mayhemWorld = new World({ bots: MAYHEM_BOTS, mayhem: true })
 
 const httpServer = createServer((req, res) => {
   if (req.url === '/health') {
@@ -32,15 +35,28 @@ const io = new Server(httpServer, {
 
 /** Oyuna katılmış (join etmiş) soketlerin odası: yayınlar sadece bunlara gider. */
 const PLAYERS_ROOM = 'players'
+/** Mayhem'i izleyen soketlerin odası. */
+const MAYHEM_ROOM = 'mayhem'
 const send = (target: { emit: (event: string, msg: ServerMessage) => unknown }, msg: ServerMessage) =>
   target.emit('msg', msg)
 
 io.on('connection', (socket) => {
   let playerId: PlayerId | null = null
+  let spectating = false
 
   socket.on('msg', (raw: unknown) => {
     const msg = parseClientMessage(raw)
     if (!msg) return // geçersiz mesaj: sessizce yok say
+
+    if (msg.type === 'spectate') {
+      if (playerId || spectating) return
+      const [joined] = mayhemWorld.handle(null, msg)
+      if (joined?.type !== 'joined') return
+      spectating = true
+      void socket.join(MAYHEM_ROOM)
+      send(socket, joined)
+      return
+    }
 
     if (msg.type === 'join') {
       if (playerId) return // zaten oyunda
@@ -65,7 +81,12 @@ io.on('connection', (socket) => {
   })
 })
 
-// Oyun döngüsü: dünyayı ilerlet, olayları ve güncel durumu herkese yayınla.
+const roomSize = (name: string) => io.sockets.adapter.rooms.get(name)?.size ?? 0
+
+/** Mayhem tick süreleri: her saniye ortalama ve en uzun süre izleyicilere (performans ölçümü) gider. */
+const mayhemStats = { total: 0, max: 0, count: 0, since: performance.now() }
+
+// Oyun döngüsü: dünyaları ilerlet, olayları ve güncel durumu odalarına yayınla.
 let last = performance.now()
 setInterval(() => {
   const now = performance.now()
@@ -75,6 +96,32 @@ setInterval(() => {
   const room = io.to(PLAYERS_ROOM)
   for (const event of events) send(room, event)
   send(room, { type: 'state', state: world.state() })
+
+  if (roomSize(MAYHEM_ROOM) > 0) {
+    const start = performance.now()
+    const mayhemEvents = mayhemWorld.tick(dt)
+    const ms = performance.now() - start
+    mayhemStats.total += ms
+    mayhemStats.max = Math.max(mayhemStats.max, ms)
+    mayhemStats.count++
+    const watchers = io.to(MAYHEM_ROOM)
+    for (const event of mayhemEvents) send(watchers, event)
+    const state = mayhemWorld.state()
+    send(watchers, { type: 'state', state })
+    if (performance.now() - mayhemStats.since >= 1000) {
+      send(watchers, {
+        type: 'stats',
+        tickAvgMs: mayhemStats.total / Math.max(1, mayhemStats.count),
+        tickMaxMs: mayhemStats.max,
+        players: state.players.length,
+        projectiles: state.projectiles.length,
+      })
+      mayhemStats.total = 0
+      mayhemStats.max = 0
+      mayhemStats.count = 0
+      mayhemStats.since = performance.now()
+    }
+  }
 }, 1000 / TICK_RATE)
 
 httpServer.listen(PORT, () => {

@@ -38,6 +38,10 @@ export class Game {
   /** Seçili skill: 1 = silah, 2 = uzak zıplama, 3 = kazma, 4 = kamehameha, 5 = parçalanan mermi. Her sıra başında silaha döner. */
   private skill: Skill = 'weapon'
   private wasMyTurn = false
+  /** Mayhem'de sunucudan gelen performans ölçümü; yoksa null. */
+  private stats: Extract<ServerMessage, { type: 'stats' }> | null = null
+  private fps = 0
+  private lastFrame = performance.now()
   private raf = 0
   private offMessage: (() => void) | null = null
 
@@ -96,6 +100,7 @@ export class Game {
   /** Sunucudan gelen mesajı işler. Oyun başlamadan önce gelenler de buradan geçirilir. */
   apply = (msg: ServerMessage) => {
     if (msg.type === 'state') this.state = msg.state
+    if (msg.type === 'stats') this.stats = msg
     if (msg.type === 'crater') {
       this.terrain.applyCrater(msg)
       if (msg.len !== undefined && msg.a !== undefined) this.beams.add(msg.x, msg.y, msg.a, msg.len, msg.r)
@@ -140,6 +145,9 @@ export class Game {
   }
 
   private frame = () => {
+    const now = performance.now()
+    this.fps = this.fps * 0.9 + (1000 / Math.max(1, now - this.lastFrame)) * 0.1
+    this.lastFrame = now
     this.view.update()
 
     if (this.me()) {
@@ -263,6 +271,20 @@ export class Game {
       drawSkillBar(ctx, this.skill, available, turn.leapsLeft, turn.digsLeft, me.clustersLeft)
     }
     this.drawTurnBanner(ctx, me?.hp ?? 1)
+
+    if (this.stats) {
+      const s = this.stats
+      ctx.fillStyle = '#7dd3a0'
+      ctx.font = '12px ui-monospace, monospace'
+      ctx.textAlign = 'left'
+      ctx.fillText(`FPS ${Math.round(this.fps)}`, 10, 38)
+      ctx.fillText(
+        `sunucu tick ort ${s.tickAvgMs.toFixed(2)} ms · maks ${s.tickMaxMs.toFixed(1)} ms`,
+        10,
+        54,
+      )
+      ctx.fillText(`${s.players} oyuncu · ${s.projectiles} mermi`, 10, 70)
+    }
 
     ctx.fillStyle = '#666'
     ctx.font = '11px system-ui, sans-serif'

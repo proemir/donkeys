@@ -15,6 +15,8 @@ export interface Player {
   beamUsed: boolean
   /** Bu roundda kalan parçalanan mermi hakkı */
   clustersLeft: number
+  /** Karakteri ayırt eden renk (mayhem modunda), yoksa null: beyaz çizilir */
+  color: string | null
 }
 
 /** normal: silah, cluster: parçalanabilen mermi, piece: parçalanmış küçük mermi */
@@ -98,6 +100,8 @@ export type ClientMessage =
   | { type: 'beam'; aim: number }
   /** Sırayı erken bitir. Sadece sıradaki oyuncu ve atışını yaptıktan sonra geçerli. */
   | { type: 'endTurn' }
+  /** Karakter olmadan sadece izle (mayhem odası). Cevap: playerId'si boş `joined`. */
+  | { type: 'spectate' }
   /** Oyundan ayrıl: karakter dünyadan kaldırılır. */
   | { type: 'leave' }
 
@@ -108,4 +112,6 @@ export type ServerMessage =
   /** Yeni tur: herkes yeni haritada canı dolu olarak yeniden doğdu. */
   | { type: 'round'; state: WorldState; map: MapInfo }
   /** Zeminde delik açıldı. blast: mermi patlaması (halka efekti gösterilir), değilse kazma. */
+  /** Sunucu performans ölçümü (mayhem odasına her saniye): son saniyedeki tick süreleri. */
+  | { type: 'stats'; tickAvgMs: number; tickMaxMs: number; players: number; projectiles: number }
   | ({ type: 'crater'; blast: boolean } & Crater)

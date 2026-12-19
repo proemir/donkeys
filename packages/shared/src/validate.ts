@@ -36,6 +36,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
         : null
     case 'split':
       return { type: 'split' }
+    case 'spectate':
+      return { type: 'spectate' }
     case 'beam':
       return isNumber(m.aim) ? { type: 'beam', aim: m.aim } : null
     case 'endTurn':

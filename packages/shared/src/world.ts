@@ -12,6 +12,7 @@ import {
   CLUSTER_PIECES,
   CLUSTER_SPREAD_SPEED,
   CRATER_RADIUS,
+  MAYHEM_COLORS,
   DIG_DISTANCE,
   DIG_INTERVAL,
   DIG_MIN_SOLID,
@@ -48,6 +49,8 @@ export interface WorldOptions {
   seed?: number
   /** Oyuna baştan eklenecek bot sayısı (tek başına mod için). */
   bots?: number
+  /** Mayhem: botlar `Bot1`, `Bot2`... adını alır, her karakter farklı renkte çizilir. */
+  mayhem?: boolean
 }
 
 /**
@@ -88,10 +91,15 @@ export class World {
   /** over'da (ya da tek başına ölünce) geçen süre */
   private overTime = 0
 
-  constructor({ seed = randomSeed(), bots = 0 }: WorldOptions = {}) {
+  private readonly mayhem: boolean
+
+  constructor({ seed = randomSeed(), bots = 0, mayhem = false }: WorldOptions = {}) {
+    this.mayhem = mayhem
     this.seed = seed
     this.terrain = new Terrain(seed)
-    for (let i = 0; i < bots; i++) this.addCharacter(bots > 1 ? `Bot ${i + 1}` : 'Bot', true)
+    for (let i = 0; i < bots; i++) {
+      this.addCharacter(mayhem ? `Bot${i + 1}` : bots > 1 ? `Bot ${i + 1}` : 'Bot', true)
+    }
   }
 
   state(): WorldState {
@@ -126,6 +134,10 @@ export class World {
         return [
           { type: 'joined', playerId: character.id, state: this.state(), map: this.mapInfo() },
         ]
+      }
+      case 'spectate': {
+        // karakter eklemeden sadece izleyici: playerId boş
+        return [{ type: 'joined', playerId: '', state: this.state(), map: this.mapInfo() }]
       }
       case 'input': {
         const character = this.characterOf(from)
@@ -243,6 +255,7 @@ export class World {
     const id = String(this.nextId++)
     const spawn = this.spawnPoint()
     const character = new Character(id, name, spawn.x, spawn.y)
+    if (this.mayhem) character.color = MAYHEM_COLORS[this.characters.size % MAYHEM_COLORS.length]
     this.characters.set(id, character)
     if (isBot) this.bots.set(id, new BotBrain())
     return character

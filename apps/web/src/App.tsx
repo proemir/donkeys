@@ -54,7 +54,7 @@ export default function App() {
       if (startingRef.current) return
       startingRef.current = true
 
-      const client = mode === 'online' ? new SocketGameClient(url) : new LocalGameClient()
+      const client = mode === 'solo' ? new LocalGameClient() : new SocketGameClient(url)
       try {
         await client.connect()
       } catch {
@@ -79,7 +79,8 @@ export default function App() {
         setError('Sunucuyla bağlantı koptu.')
       })
       clientRef.current = client
-      client.send({ type: 'join', name: playerName })
+      // mayhem: karakter yok, sadece izleyici
+      client.send(mode === 'mayhem' ? { type: 'spectate' } : { type: 'join', name: playerName })
       setConnecting(false)
       startingRef.current = false
     },
@@ -140,7 +141,7 @@ export default function App() {
           e.preventDefault()
           if (!name.trim() || connecting) return
           saveName(name)
-          if (playMode === 'online') saveServerUrl(serverUrl)
+          if (playMode !== 'solo') saveServerUrl(serverUrl)
           setError(null)
           setConnecting(true)
           void start(name, playMode, serverUrl.trim())
@@ -166,7 +167,7 @@ export default function App() {
             </button>
           ))}
         </div>
-        {playMode === 'online' && (
+        {playMode !== 'solo' && (
           <input
             className="url"
             aria-label="Sunucu adresi"
@@ -190,7 +191,7 @@ export default function App() {
         </div>
         <p className="hint">{SHOT_MODES.find((m) => m.id === shotMode)?.hint}</p>
 
-        <button className="start" type="submit" disabled={!name.trim() || connecting}>
+        <button className="start" type="submit" disabled={(!name.trim() && playMode !== 'mayhem') || connecting}>
           {connecting ? 'Bağlanılıyor...' : 'Başla'}
         </button>
 

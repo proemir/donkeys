@@ -51,8 +51,9 @@ export class BotBrain {
 
   update(dt: number, me: Character, enemies: Character[], terrain: Terrain): BotAction {
     this.elapsed += dt
-    this.targets = enemies
     const target = nearest(me, enemies)
+    // simülasyonda sadece hedefi dikkate al: her rakibi test etmek 10 botlu oyunda tick'i uzatıyordu
+    this.targets = target ? [target] : []
     if (!target) return { dx: 0, aim: me.aim, fire: null }
 
     const toward = Math.atan2(target.y - me.y, target.x - me.x)

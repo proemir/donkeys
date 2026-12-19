@@ -39,6 +39,8 @@ export class Character {
   beamUsed = false
   /** Bu roundda kalan parçalanan mermi hakkı. */
   clustersLeft = CLUSTERS_PER_ROUND
+  /** Ayırt edici renk (mayhem), yoksa null. */
+  color: string | null = null
 
   private vx = 0
   private vy = 0
@@ -224,6 +226,7 @@ export class Character {
       grounded: this.onGround,
       beamUsed: this.beamUsed,
       clustersLeft: this.clustersLeft,
+      color: this.color,
     }
   }
 

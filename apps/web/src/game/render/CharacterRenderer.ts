@@ -18,7 +18,8 @@ export class CharacterRenderer {
     ctx.save()
     ctx.translate(p.x, p.y)
     ctx.rotate(p.aim)
-    ctx.fillStyle = '#fff'
+    const tint = p.color ?? '#fff' // mayhem'de her karakterin kendi rengi
+    ctx.fillStyle = tint
     ctx.fillRect(PLAYER_RADIUS - 2, -GUN_WIDTH / 2, GUN_LENGTH, GUN_WIDTH)
     ctx.restore()
 
@@ -31,12 +32,12 @@ export class CharacterRenderer {
     // karakter: içi boş beyaz halka
     ctx.beginPath()
     ctx.arc(p.x, p.y, PLAYER_RADIUS - 1, 0, Math.PI * 2)
-    ctx.strokeStyle = '#fff'
+    ctx.strokeStyle = tint
     ctx.lineWidth = 2
     ctx.stroke()
 
     // isim
-    ctx.fillStyle = '#ddd'
+    ctx.fillStyle = p.color ?? '#ddd'
     ctx.font = '11px system-ui, sans-serif'
     ctx.textAlign = 'center'
     ctx.fillText(p.name, p.x, p.y - PLAYER_RADIUS - 6)
