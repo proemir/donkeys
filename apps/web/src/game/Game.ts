@@ -223,10 +223,13 @@ export class Game {
     const myTurn = turn.phase === 'waiting' || (turn.phase === 'active' && turn.currentId === this.playerId)
     for (const p of this.state.players) {
       this.characters.draw(ctx, p, turn.phase === 'active' && turn.currentId === p.id)
-      if (p.id !== this.playerId || p.hp <= 0 || !myTurn || turn.shotUsed) continue
+      if (p.id !== this.playerId || p.hp <= 0 || !myTurn) continue
       // güç göstergesi sadece kendi karakterinde ve sıra sendeyken: şarj modunda tık
       // basılıyken, mesafe modunda hep (mouse'u yaklaştırıp uzaklaştırdıkça değişir)
       if (this.skill === 'dig' || this.skill === 'beam') continue // güç ayarı yok
+      // silah atıştan sonra kullanılamaz; uzak zıplama yerdeyken ve hakkı varken kullanılabilir
+      if (this.skill === 'weapon' && turn.shotUsed) continue
+      if (this.skill === 'leap' && (!p.grounded || (turn.phase === 'active' && turn.leapsLeft <= 0))) continue
       const kind = this.skill === 'leap' ? 'leap' : 'shot'
       if (this.shotMode === 'distance') this.chargeBar.draw(ctx, p, this.power(0), kind)
       else if (charge !== null) this.chargeBar.draw(ctx, p, chargeRatio(charge), kind)
