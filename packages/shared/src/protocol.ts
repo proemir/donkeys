@@ -9,8 +9,18 @@ export interface Player {
   aim: number
 }
 
+export interface Projectile {
+  id: string
+  owner: PlayerId
+  x: number
+  y: number
+  vx: number
+  vy: number
+}
+
 export interface WorldState {
   players: Player[]
+  projectiles: Projectile[]
 }
 
 /** İstemcinin sunucuya gönderdiği mesajlar (niyetler). */
@@ -18,6 +28,8 @@ export type ClientMessage =
   | { type: 'join'; name: string }
   /** dx: yatay hareket (-1..1), jump: zıplama tuşu basılı mı, aim: nişan açısı. */
   | { type: 'input'; dx: number; jump: boolean; aim: number }
+  /** Ateş: aim = nişan açısı, charge = tıkı basılı tutma süresi (saniye). */
+  | { type: 'fire'; aim: number; charge: number }
 
 /** Sunucunun istemciye gönderdiği mesajlar. */
 export type ServerMessage =

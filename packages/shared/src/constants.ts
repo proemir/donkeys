@@ -11,5 +11,13 @@ export const JUMP_SPEED = 700
 export const GROUND_HEIGHT = 100
 /** Karakter merkezinin zeminde durduğu y değeri */
 export const GROUND_Y = WORLD_HEIGHT - GROUND_HEIGHT
+/** Merminin çıktığı nokta: karakter merkezinden namlu ucuna uzaklık */
+export const MUZZLE_DISTANCE = PLAYER_RADIUS + 32
+export const PROJECTILE_RADIUS = 5
+/** Mermi ilk hızı: anlık tıklama (min) ile tam şarj (max) arası, piksel / saniye */
+export const PROJECTILE_MIN_SPEED = 400
+export const PROJECTILE_MAX_SPEED = 1500
+/** Bu kadar saniye basılı tutunca şarj tamamlanır */
+export const MAX_CHARGE_TIME = 1.2
 /** Sunucu/simülasyon tick hızı */
 export const TICK_RATE = 60

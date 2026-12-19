@@ -3,6 +3,8 @@ import {
   GROUND_HEIGHT,
   GROUND_Y,
   PLAYER_RADIUS,
+  PROJECTILE_RADIUS,
+  chargeRatio,
   WORLD_HEIGHT,
   WORLD_WIDTH,
   type PlayerId,
@@ -31,6 +33,14 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
     const mouse = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 } // dünya koordinatı
     // Ekran (CSS px) -> dünya dönüşümü
     const view = { scale: 1, offsetX: 0, offsetY: 0 }
+    // Sol tık basılı tutulmaya başlandığı an (ms), basılı değilse null
+    let chargeStart: number | null = null
+
+    const findMe = () => state.players.find((p) => p.id === playerId)
+    const currentAim = () => {
+      const me = findMe()
+      return me ? Math.atan2(mouse.y - me.y, mouse.x - me.x) : 0
+    }
 
     const offMessage = client.onMessage((msg) => {
       if (msg.type === 'state') state = msg.state
@@ -41,7 +51,19 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
     }
     const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code)
-    const onBlur = () => keys.clear()
+    const onBlur = () => {
+      keys.clear()
+      chargeStart = null // pencere odağı kaybolursa atış iptal
+    }
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button === 0) chargeStart = performance.now()
+    }
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.button !== 0 || chargeStart === null) return
+      const charge = (performance.now() - chargeStart) / 1000
+      chargeStart = null
+      client.send({ type: 'fire', aim: currentAim(), charge })
+    }
     const onPointerMove = (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect()
       mouse.x = (e.clientX - rect.left - view.offsetX) / view.scale
@@ -51,6 +73,8 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
     canvas.addEventListener('pointermove', onPointerMove)
+    canvas.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('pointerup', onPointerUp)
 
     const axis = (neg: string[], pos: string[]) =>
       (pos.some((k) => keys.has(k)) ? 1 : 0) - (neg.some((k) => keys.has(k)) ? 1 : 0)
@@ -70,13 +94,12 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
       view.offsetY = (cssH - WORLD_HEIGHT * view.scale) / 2
 
       // Girdiyi sunucuya gönder
-      const me = state.players.find((p) => p.id === playerId)
-      if (me) {
+      if (findMe()) {
         client.send({
           type: 'input',
           dx: axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']),
           jump: ['KeyW', 'ArrowUp', 'Space'].some((k) => keys.has(k)),
-          aim: Math.atan2(mouse.y - me.y, mouse.x - me.x),
+          aim: currentAim(),
         })
       }
 
@@ -100,6 +123,14 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
       ctx.lineWidth = 2
       ctx.strokeRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
 
+      // mermiler
+      ctx.fillStyle = '#f2c14e'
+      for (const b of state.projectiles) {
+        ctx.beginPath()
+        ctx.arc(b.x, b.y, PROJECTILE_RADIUS, 0, Math.PI * 2)
+        ctx.fill()
+      }
+
       for (const p of state.players) {
         // silah (dikdörtgen), karakterin kenarından başlar
         ctx.save()
@@ -120,6 +151,18 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
         ctx.font = '14px system-ui, sans-serif'
         ctx.textAlign = 'center'
         ctx.fillText(p.name, p.x, p.y - PLAYER_RADIUS - 8)
+
+        // şarj göstergesi (sadece kendi karakterin)
+        if (p.id === playerId && chargeStart !== null) {
+          const ratio = chargeRatio((performance.now() - chargeStart) / 1000)
+          const w = 44
+          const x = p.x - w / 2
+          const y = p.y - PLAYER_RADIUS - 30
+          ctx.fillStyle = '#333'
+          ctx.fillRect(x, y, w, 6)
+          ctx.fillStyle = '#f2c14e'
+          ctx.fillRect(x, y, w * ratio, 6)
+        }
       }
 
       raf = requestAnimationFrame(frame)
@@ -133,6 +176,8 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
       canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointerup', onPointerUp)
     }
   }, [client, playerId, initialState])
 

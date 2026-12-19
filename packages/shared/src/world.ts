@@ -2,11 +2,21 @@ import {
   GRAVITY,
   GROUND_Y,
   JUMP_SPEED,
+  MUZZLE_DISTANCE,
   PLAYER_RADIUS,
   PLAYER_SPEED,
+  PROJECTILE_RADIUS,
   WORLD_WIDTH,
 } from './constants.ts'
-import type { ClientMessage, Player, PlayerId, ServerMessage, WorldState } from './protocol.ts'
+import type {
+  ClientMessage,
+  Player,
+  PlayerId,
+  Projectile,
+  ServerMessage,
+  WorldState,
+} from './protocol.ts'
+import { chargeToSpeed } from './weapon.ts'
 
 interface Input {
   dx: number
@@ -29,10 +39,15 @@ export class World {
   private players = new Map<PlayerId, Player>()
   private inputs = new Map<PlayerId, Input>()
   private bodies = new Map<PlayerId, Body>()
+  private projectiles: Projectile[] = []
   private nextId = 1
+  private nextProjectileId = 1
 
   state(): WorldState {
-    return { players: [...this.players.values()].map((p) => ({ ...p })) }
+    return {
+      players: [...this.players.values()].map((p) => ({ ...p })),
+      projectiles: this.projectiles.map((p) => ({ ...p })),
+    }
   }
 
   /** `from`: mesajı gönderen oyuncu (bağlantıdan bilinir), join için null. */
@@ -57,6 +72,23 @@ export class World {
         if (Number.isFinite(msg.aim)) player.aim = msg.aim
         const dx = Number.isFinite(msg.dx) ? clamp(msg.dx, -1, 1) : 0
         this.inputs.set(player.id, { dx, jump: msg.jump === true })
+        return []
+      }
+      case 'fire': {
+        const player = from && this.players.get(from)
+        if (!player || !Number.isFinite(msg.aim)) return []
+        const speed = chargeToSpeed(msg.charge)
+        const cos = Math.cos(msg.aim)
+        const sin = Math.sin(msg.aim)
+        player.aim = msg.aim
+        this.projectiles.push({
+          id: `b${this.nextProjectileId++}`,
+          owner: player.id,
+          x: player.x + cos * MUZZLE_DISTANCE,
+          y: player.y + sin * MUZZLE_DISTANCE,
+          vx: cos * speed,
+          vy: sin * speed,
+        })
         return []
       }
     }
@@ -90,6 +122,19 @@ export class World {
         body.vy = Math.max(body.vy, 0)
       }
     }
+
+    // mermiler: oyunculara uyguladığımız aynı yerçekimi
+    for (const b of this.projectiles) {
+      b.vy += GRAVITY * dt
+      b.x += b.vx * dt
+      b.y += b.vy * dt
+    }
+    this.projectiles = this.projectiles.filter(
+      (b) =>
+        b.y + PROJECTILE_RADIUS < GROUND_Y &&
+        b.x > -PROJECTILE_RADIUS &&
+        b.x < WORLD_WIDTH + PROJECTILE_RADIUS,
+    )
   }
 }
 
