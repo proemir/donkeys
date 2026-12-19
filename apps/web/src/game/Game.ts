@@ -9,9 +9,9 @@ import {
   type WorldState,
 } from '@donkeys/shared'
 import type { GameClient } from '../net/GameClient.ts'
-import { InputController } from './InputController.ts'
+import { InputController, type VirtualKey } from './InputController.ts'
 import type { ShotMode } from './ShotMode.ts'
-import { drawSkillBar, type Skill } from './render/SkillBar.ts'
+import { drawSkillBar, layoutSkillBar, skillAt, type Skill, type SkillChip } from './render/SkillBar.ts'
 import { View } from './View.ts'
 import { CharacterRenderer } from './render/CharacterRenderer.ts'
 import { ChargeBar } from './render/ChargeBar.ts'
@@ -37,6 +37,8 @@ export class Game {
   private readonly beams = new BeamRenderer()
   /** Seçili skill: 1 = silah, 2 = uzak zıplama, 3 = kazma, 4 = kamehameha, 5 = parçalanan mermi. Her sıra başında silaha döner. */
   private skill: Skill = 'weapon'
+  /** Son karede çizilen skill kutuları (tıklama/dokunma testi için); çubuk görünmüyorsa boş. */
+  private skillChips: SkillChip[] = []
   private wasMyTurn = false
   /** Mayhem'de sunucudan gelen performans ölçümü; yoksa null. */
   private stats: Extract<ServerMessage, { type: 'stats' }> | null = null
@@ -48,6 +50,8 @@ export class Game {
   private readonly client: GameClient
   private readonly playerId: PlayerId
   private readonly shotMode: ShotMode
+  /** Dokunmatik istemci (mobil): büyük skill çubuğu, klavye ipuçları yok. */
+  private readonly touch: boolean
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -56,7 +60,9 @@ export class Game {
     initialState: WorldState,
     initialMap: MapInfo,
     shotMode: ShotMode,
+    touch = false,
   ) {
+    this.touch = touch
     this.client = client
     this.playerId = playerId
     this.shotMode = shotMode
@@ -74,6 +80,11 @@ export class Game {
       else if (this.skill === 'beam') client.send({ type: 'beam', aim })
       else client.send(this.skill === 'leap' ? { type: 'leap', aim, power } : { type: 'fire', aim, power })
     })
+    this.input.onTap = (x, y) => {
+      const skill = skillAt(this.skillChips, x, y)
+      if (skill) this.skill = skill
+      return skill !== null
+    }
     this.input.onKeyPress = (code) => {
       if (code === 'Digit1' || code === 'Numpad1') this.skill = 'weapon'
       if (code === 'Digit2' || code === 'Numpad2') this.skill = 'leap'
@@ -81,22 +92,9 @@ export class Game {
       if (code === 'Digit4' || code === 'Numpad4') this.skill = 'beam'
       if (code === 'Digit5' || code === 'Numpad5') this.skill = 'cluster'
       // mayhem izleme: +/- ya da ] / [ ile oyun hızı (1x…5x)
-      if (this.stats) {
-        const speed = this.stats.speed
-        if (code === 'Equal' || code === 'NumpadAdd' || code === 'BracketRight') {
-          client.send({ type: 'speed', value: speed + 1 })
-        }
-        if (code === 'Minus' || code === 'NumpadSubtract' || code === 'BracketLeft') {
-          client.send({ type: 'speed', value: speed - 1 })
-        }
-      }
-      if (code === 'Enter' || code === 'NumpadEnter') {
-        // atışını yaptıysan kalan süreyi beklemeden sırayı bitir (sunucu da doğrular)
-        const { turn } = this.state
-        if (turn.phase === 'active' && turn.currentId === this.playerId && turn.shotUsed) {
-          this.client.send({ type: 'endTurn' })
-        }
-      }
+      if (code === 'Equal' || code === 'NumpadAdd' || code === 'BracketRight') this.changeSpeed(1)
+      if (code === 'Minus' || code === 'NumpadSubtract' || code === 'BracketLeft') this.changeSpeed(-1)
+      if (code === 'Enter' || code === 'NumpadEnter') this.endTurn()
     }
     this.terrain = new TerrainRenderer(initialMap)
   }
@@ -129,6 +127,26 @@ export class Game {
     cancelAnimationFrame(this.raf)
     this.offMessage?.()
     this.input.detach()
+  }
+
+  /** Dokunmatik yön/zıplama tuşu. */
+  setVirtualKey(key: VirtualKey, down: boolean) {
+    this.input.setVirtual(key, down)
+  }
+
+  /** Atışını yaptıysan kalan süreyi beklemeden sırayı bitir (sunucu da doğrular). */
+  endTurn() {
+    if (this.canEndTurn()) this.client.send({ type: 'endTurn' })
+  }
+
+  canEndTurn(): boolean {
+    const { turn } = this.state
+    return turn.phase === 'active' && turn.currentId === this.playerId && turn.shotUsed
+  }
+
+  /** Mayhem izlerken oyun hızını değiştirir (1x…5x). */
+  changeSpeed(delta: number) {
+    if (this.stats) this.client.send({ type: 'speed', value: this.stats.speed + delta })
   }
 
   private me() {
@@ -197,7 +215,7 @@ export class Game {
             : `Sıra: ${nameOf(turn.currentId)} · ${seconds}`
         color = turn.currentId === this.playerId ? '#a77bf3' : '#ddd'
         if (seconds <= 5) color = '#e5736a'
-        if (turn.currentId === this.playerId && turn.shotUsed) text += '  ·  Enter: sırayı bitir'
+        if (turn.currentId === this.playerId && turn.shotUsed && !this.touch) text += '  ·  Enter: sırayı bitir'
         break
       case 'resolving':
         text = `Sıra: ${nameOf(turn.currentId)}`
@@ -278,7 +296,11 @@ export class Game {
         // parçalanan mermi: round başına 10 hak ve turdaki atış hakkı
         cluster: myTurn && me.clustersLeft > 0 && !turn.shotUsed,
       }
-      drawSkillBar(ctx, this.skill, available, turn.leapsLeft, turn.digsLeft, me.clustersLeft)
+      const scale = this.touch ? 1.5 : 1
+      this.skillChips = layoutSkillBar(turn.digsLeft, me.clustersLeft, scale)
+      drawSkillBar(ctx, this.skillChips, this.skill, available, turn.leapsLeft, scale)
+    } else {
+      this.skillChips = []
     }
     this.drawTurnBanner(ctx, me?.hp ?? 1)
 
@@ -295,9 +317,10 @@ export class Game {
       )
       ctx.fillText(`${s.players} oyuncu · ${s.projectiles} mermi`, 10, 70)
       ctx.fillStyle = '#ffd93d'
-      ctx.fillText(`Oyun hızı ${s.speed}x  (+ / - ile değiştir)`, 10, 86)
+      ctx.fillText(`Oyun hızı ${s.speed}x${this.touch ? '' : '  (+ / - ile değiştir)'}`, 10, 86)
     }
 
+    if (this.touch) return // dokunmatikte klavye ipucu yok, tuşlar ekranda
     ctx.fillStyle = '#666'
     ctx.font = '11px system-ui, sans-serif'
     ctx.textAlign = 'left'

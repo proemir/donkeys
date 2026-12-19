@@ -37,7 +37,13 @@ input:focus {
   display: block;
   width: 100vw;
   height: 100vh;
+  height: 100dvh; /* mobilde adres çubuğu açık/kapalıyken görünen yükseklik */
   cursor: crosshair;
+  /* dokunmatik: kaydırma, yakınlaştırma, seçim ve uzun basma menüsü olmasın */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .menu {
@@ -103,7 +109,7 @@ input.url {
 
 .room-badge {
   position: fixed;
-  top: 12px;
+  bottom: 12px;
   left: 12px;
   display: flex;
   align-items: center;
@@ -129,4 +135,100 @@ input.url {
   border: 1px solid #555;
   border-radius: 6px;
   cursor: pointer;
+}
+
+/* ---- Mobil ekran tuşları (mobile/TouchControls.tsx) ---- */
+
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none; /* boş alana dokunuş oyun alanına (nişan/atış) gitsin */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.touch-controls button {
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: inherit;
+  color: #ddd;
+  background: rgba(20, 20, 24, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.touch-top {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+}
+
+.touch-small {
+  padding: 8px 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.touch-small.accent {
+  color: #fff;
+  border-color: #a77bf3;
+  background: rgba(167, 123, 243, 0.3);
+}
+
+.touch-pad {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 14px;
+}
+
+.touch-pad.left {
+  left: max(14px, env(safe-area-inset-left));
+}
+
+.touch-pad.right {
+  right: max(14px, env(safe-area-inset-right));
+}
+
+.touch-btn {
+  width: 68px;
+  height: 68px;
+  font-size: 26px;
+  border-radius: 50%;
+}
+
+.touch-btn:active {
+  background: rgba(167, 123, 243, 0.35);
+  border-color: #a77bf3;
+}
+
+.rotate-hint {
+  display: none;
+}
+
+/* Oyun sadece yatay çizilir: dikey tutulunca üstünü kapat */
+@media (orientation: portrait) {
+  .rotate-hint {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    font-size: 18px;
+    text-align: center;
+    color: #ddd;
+    background: #111;
+    pointer-events: auto;
+  }
+}
+
+/* Dokunmatikte oda rozeti sol alttaki yön tuşlarıyla çakışmasın */
+@media (pointer: coarse) {
+  .room-badge {
+    top: max(8px, env(safe-area-inset-top));
+    bottom: auto;
+  }
 }
