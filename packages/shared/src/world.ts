@@ -226,9 +226,10 @@ export class World {
 
     this.collideCharacters()
 
+    const targets = [...this.characters.values()].filter((c) => c.alive)
     const flying: Projectile[] = []
     for (const projectile of this.projectiles) {
-      const status = projectile.step(dt, this.terrain)
+      const status = projectile.step(dt, this.terrain, targets)
       if (status === 'flying') {
         flying.push(projectile)
       } else if (status === 'hit') {

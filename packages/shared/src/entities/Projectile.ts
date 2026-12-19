@@ -1,8 +1,8 @@
-import { GRAVITY, PROJECTILE_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from '../constants.ts'
+import { GRAVITY, PLAYER_RADIUS, PROJECTILE_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from '../constants.ts'
 import type { PlayerId, Projectile as ProjectileState } from '../protocol.ts'
 import type { Terrain } from '../terrain.ts'
 
-/** flying: uçuyor, hit: zemine çarptı, out: dünyanın yanından ya da altından çıktı */
+/** flying: uçuyor, hit: zemine ya da bir karaktere çarptı, out: dünyanın yanından ya da altından çıktı */
 export type ProjectileStatus = 'flying' | 'hit' | 'out'
 
 export class Projectile {
@@ -22,8 +22,11 @@ export class Projectile {
     this.vy = vy
   }
 
-  /** `dt` saniye ilerletir. Oyunculara uygulanan aynı yerçekimi etki eder. */
-  step(dt: number, terrain: Terrain): ProjectileStatus {
+  /**
+   * `dt` saniye ilerletir. Oyunculara uygulanan aynı yerçekimi etki eder.
+   * `targets`: mermiyi durduran karakterler (hitbox: PLAYER_RADIUS + PROJECTILE_RADIUS daire).
+   */
+  step(dt: number, terrain: Terrain, targets: readonly { x: number; y: number }[] = []): ProjectileStatus {
     this.vy += GRAVITY * dt
     const dx = this.vx * dt
     const dy = this.vy * dt
@@ -33,6 +36,9 @@ export class Projectile {
       this.x += dx / steps
       this.y += dy / steps
       if (terrain.isSolid(this.x, this.y)) return 'hit'
+      for (const t of targets) {
+        if (Math.hypot(t.x - this.x, t.y - this.y) <= PLAYER_RADIUS + PROJECTILE_RADIUS) return 'hit'
+      }
     }
     if (this.x < -PROJECTILE_RADIUS || this.x > WORLD_WIDTH + PROJECTILE_RADIUS) return 'out'
     if (this.y > WORLD_HEIGHT + PROJECTILE_RADIUS) return 'out' // zemin yoksa ekranın altına düşer

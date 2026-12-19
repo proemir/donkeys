@@ -38,6 +38,8 @@ export class BotBrain {
   private walked = 0
   private walkTimer = 0
   private plan: Plan | null = null
+  /** Simülasyonda mermiyi durduran rakipler (update'te güncellenir). */
+  private targets: Character[] = []
 
   /** Her yeni sırada çağrılır. */
   reset() {
@@ -49,6 +51,7 @@ export class BotBrain {
 
   update(dt: number, me: Character, enemies: Character[], terrain: Terrain): BotAction {
     this.elapsed += dt
+    this.targets = enemies
     const target = nearest(me, enemies)
     if (!target) return { dx: 0, aim: me.aim, fire: null }
 
@@ -96,7 +99,7 @@ export class BotBrain {
   private simulate(me: Character, aim: number, power: number, terrain: Terrain) {
     const projectile = me.makeProjectile(aim, power, 'sim')
     for (let i = 0; i < 900; i++) {
-      if (projectile.step(1 / 60, terrain) !== 'flying') break
+      if (projectile.step(1 / 60, terrain, this.targets) !== 'flying') break
     }
     return { x: projectile.x, y: projectile.y }
   }
