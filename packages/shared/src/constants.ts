@@ -5,8 +5,12 @@ export const PLAYER_RADIUS = 10
 export const PLAYER_SPEED = 200
 /** Yerçekimi ivmesi, piksel / saniye² */
 export const GRAVITY = 1800
-/** Zıplama anındaki yukarı hız, piksel / saniye */
-export const JUMP_SPEED = 520
+/** Tam basılı tutulan zıplamanın yukarı hızı, piksel / saniye (yükseklik ≈ hız² / 2·yerçekimi) */
+export const JUMP_SPEED = 450
+/** Tuş erken bırakılınca yükseliş bu hıza kesilir: kısa basış = alçak zıplama */
+export const JUMP_MIN_SPEED = 200
+/** Havadayken yapılabilen ek zıplama sayısı (1 = çift zıplama) */
+export const MAX_AIR_JUMPS = 1
 /** Mermi yere çarpınca açılan çukurun yarıçapı */
 export const CRATER_RADIUS = 22
 /** Çukur açılınca ana zeminden kopan ve bu pikselden küçük parçalar yok edilir */

@@ -1,6 +1,8 @@
 import {
   GRAVITY,
+  JUMP_MIN_SPEED,
   JUMP_SPEED,
+  MAX_AIR_JUMPS,
   MUZZLE_DISTANCE,
   PLAYER_MAX_HP,
   PLAYER_RADIUS,
@@ -32,6 +34,9 @@ export class Character {
   private vy = 0
   private inputDx = 0
   private inputJump = false
+  /** Zıplama tuşuna yeni basıldı, bir sonraki tick'te işlenecek. */
+  private jumpQueued = false
+  private airJumpsLeft = MAX_AIR_JUMPS
 
   constructor(id: PlayerId, name: string, x: number, y: number) {
     this.id = id
@@ -61,20 +66,36 @@ export class Character {
     this.vy = 0
     this.inputDx = 0
     this.inputJump = false
+    this.jumpQueued = false
+    this.airJumpsLeft = MAX_AIR_JUMPS
   }
 
   /** İstemciden gelen girdi. Geçersiz değerler yok sayılır. */
   setInput(dx: number, jump: boolean, aim: number) {
     if (Number.isFinite(aim)) this.aim = aim
     this.inputDx = Number.isFinite(dx) ? clamp(dx, -1, 1) : 0
-    this.inputJump = jump === true
+    const pressed = jump === true
+    if (pressed && !this.inputJump) this.jumpQueued = true // yeni basış
+    this.inputJump = pressed
   }
 
   update(dt: number, terrain: Terrain) {
-    this.moveX(this.inputDx * PLAYER_SPEED * dt, this.isGrounded(terrain), terrain)
+    const grounded = this.isGrounded(terrain)
+    if (grounded) this.airJumpsLeft = MAX_AIR_JUMPS
+    this.moveX(this.inputDx * PLAYER_SPEED * dt, grounded, terrain)
 
-    // zıplama (sadece yere basarken)
-    if (this.inputJump && this.isGrounded(terrain)) this.vy = -JUMP_SPEED
+    // zıplama: yerde normal, havada kalan ek zıplama hakkı varsa çift zıplama
+    if (this.jumpQueued) {
+      this.jumpQueued = false
+      if (this.isGrounded(terrain)) {
+        this.vy = -JUMP_SPEED
+      } else if (this.airJumpsLeft > 0) {
+        this.airJumpsLeft--
+        this.vy = -JUMP_SPEED
+      }
+    }
+    // tuş bırakıldıysa yükseliş kısa kesilir: basış süresi zıplama yüksekliğini belirler
+    if (!this.inputJump && this.vy < -JUMP_MIN_SPEED) this.vy = -JUMP_MIN_SPEED
 
     this.vy += GRAVITY * dt
     this.moveY(this.vy * dt, terrain)
