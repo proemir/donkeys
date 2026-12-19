@@ -1,3 +1,4 @@
+import type { CustomMap } from '@donkeys/shared'
 import type { ShotMode } from './game/ShotMode.ts'
 import { DEFAULT_SERVER_URL, type PlayMode } from './net/PlayMode.ts'
 
@@ -5,6 +6,7 @@ const NAME_KEY = 'donkeys:name'
 const SHOT_MODE_KEY = 'donkeys:shotMode'
 const PLAY_MODE_KEY = 'donkeys:playMode'
 const SERVER_URL_KEY = 'donkeys:serverUrl'
+const CUSTOM_MAP_KEY = 'donkeys:customMap'
 
 // localStorage kapalıysa (gizli mod, kota vb.) oyun yine de çalışsın diye try/catch.
 export function loadName(): string {
@@ -69,5 +71,27 @@ export function saveServerUrl(url: string) {
     localStorage.setItem(SERVER_URL_KEY, url.trim())
   } catch {
     // kaydedilemedi, sorun değil
+  }
+}
+
+/** Oda için çizilen son harita (sayfa yenilense de kalsın). */
+export function loadCustomMap(): CustomMap | null {
+  try {
+    const raw = localStorage.getItem(CUSTOM_MAP_KEY)
+    if (!raw) return null
+    const map = JSON.parse(raw) as CustomMap
+    return typeof map.mask === 'string' && Array.isArray(map.spawns) ? map : null
+  } catch {
+    return null
+  }
+}
+
+/** null: kaydı sil (rastgele harita). */
+export function saveCustomMap(map: CustomMap | null) {
+  try {
+    if (map) localStorage.setItem(CUSTOM_MAP_KEY, JSON.stringify(map))
+    else localStorage.removeItem(CUSTOM_MAP_KEY)
+  } catch {
+    // kaydedilemedi (kota vb.), sorun değil: bu oturumda yine kullanılır
   }
 }

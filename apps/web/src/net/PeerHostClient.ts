@@ -1,5 +1,5 @@
 import { Peer, type DataConnection } from 'peerjs'
-import { GameServer, ManualServerTransport, type ServerConnection } from '@donkeys/shared'
+import { GameServer, ManualServerTransport, type CustomMap, type ServerConnection } from '@donkeys/shared'
 import { LoopbackClient } from './LoopbackClient.ts'
 import { newRoomCode, peerIdFromCode } from './roomCode.ts'
 import { workerScheduler } from './workerInterval.ts'
@@ -58,11 +58,12 @@ export interface HostedRoom {
 /**
  * Bu sekmede oyun sunucusunu (GameServer) çalıştırır, diğer oyunculara WebRTC ile açar.
  * Host'un kendisi de bellekten (LoopbackClient) aynı sunucuya bağlanır. Client.close() odayı kapatır.
+ * `custom`: oda kuranın çizdiği harita, yoksa her tur rastgele harita.
  */
-export async function hostRoom(): Promise<HostedRoom> {
+export async function hostRoom(custom?: CustomMap): Promise<HostedRoom> {
   const { peer, code } = await openPeer()
   const transport = new ManualServerTransport()
-  const server = new GameServer(transport, workerScheduler)
+  const server = new GameServer(transport, workerScheduler, { custom })
   let connections = 0
 
   peer.on('connection', (conn) => {

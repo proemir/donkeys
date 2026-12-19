@@ -21,11 +21,21 @@ export class Terrain {
   private mark = new Uint32Array(WORLD_WIDTH * WORLD_HEIGHT)
   private markCounter = 0
 
-  constructor(seed: number) {
+  /** `mask` verilirse (çizilmiş harita) başlangıç şekli odur, seed kullanılmaz. */
+  constructor(seed: number, mask?: Uint8Array | null) {
+    if (mask) {
+      this.cells.set(mask)
+      return
+    }
     const heights = generateHeights(seed)
     for (let x = 0; x < WORLD_WIDTH; x++) {
       for (let y = heights[x]; y < WORLD_HEIGHT; y++) this.cells[y * WORLD_WIDTH + x] = 1
     }
+  }
+
+  /** Haritanın şu anki piksel maskesinin kopyası (1 = toprak). */
+  toMask(): Uint8Array {
+    return this.cells.slice()
   }
 
   isSolid(x: number, y: number): boolean {

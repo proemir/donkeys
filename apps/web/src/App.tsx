@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { MapInfo, PlayerId, ServerMessage, WorldState } from '@donkeys/shared'
+import type { CustomMap, MapInfo, PlayerId, ServerMessage, WorldState } from '@donkeys/shared'
 import GameCanvas from './GameCanvas.tsx'
+import MapEditor from './MapEditor.tsx'
 import { SHOT_MODES, type ShotMode } from './game/ShotMode.ts'
 import type { GameClient } from './net/GameClient.ts'
 import { GameConnector, type Endpoint } from './net/GameConnector.ts'
 import { PLAY_MODES, type PlayMode } from './net/PlayMode.ts'
 import {
+  loadCustomMap,
   loadName,
   loadPlayMode,
   loadServerUrl,
   loadShotMode,
+  saveCustomMap,
   saveName,
   savePlayMode,
   saveServerUrl,
@@ -26,12 +29,12 @@ interface Session {
 }
 
 /** Menüdeki seçimi bağlantı hedefine çevirir. */
-function endpointFor(mode: PlayMode, url: string, room: string): Endpoint {
+function endpointFor(mode: PlayMode, url: string, room: string, custom: CustomMap | null): Endpoint {
   switch (mode) {
     case 'solo':
       return { kind: 'solo' }
     case 'host':
-      return { kind: 'p2p-host' }
+      return { kind: 'p2p-host', custom: custom ?? undefined }
     case 'join':
       return { kind: 'p2p-join', code: room }
     default:
@@ -73,6 +76,9 @@ export default function App() {
   // Kayıtlı isim varsa açılışta otomatik bağlanılır, o yüzden baştan 'bağlanıyor' başlar.
   const [connecting, setConnecting] = useState(() => loadName() !== '' && autoStartMode() !== null)
   const [error, setError] = useState<string | null>(null)
+  /** Oda kurarken kullanılacak çizilmiş harita (null: her tur rastgele). */
+  const [customMap, setCustomMap] = useState<CustomMap | null>(loadCustomMap)
+  const [editing, setEditing] = useState(false)
 
   const clientRef = useRef<GameClient | null>(null)
   const startingRef = useRef(false)
@@ -90,13 +96,13 @@ export default function App() {
 
   /** Seçilen moda göre istemciyi kurar, bağlanır ve oyuna katılır. */
   const start = useCallback(
-    async (playerName: string, mode: PlayMode, url: string, room: string) => {
+    async (playerName: string, mode: PlayMode, url: string, room: string, custom: CustomMap | null = null) => {
       if (startingRef.current) return
       startingRef.current = true
 
       let connected
       try {
-        connected = await GameConnector.connect(endpointFor(mode, url, room))
+        connected = await GameConnector.connect(endpointFor(mode, url, room, custom))
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Bağlanılamadı')
         setConnecting(false)
@@ -191,6 +197,24 @@ export default function App() {
     )
   }
 
+  const chooseCustomMap = (map: CustomMap | null) => {
+    setCustomMap(map)
+    saveCustomMap(map)
+  }
+
+  if (editing) {
+    return (
+      <MapEditor
+        initial={customMap}
+        onCancel={() => setEditing(false)}
+        onSave={(map) => {
+          chooseCustomMap(map)
+          setEditing(false)
+        }}
+      />
+    )
+  }
+
   return (
     <main className="screen">
       <form
@@ -202,7 +226,7 @@ export default function App() {
           if (playMode === 'online' || playMode === 'mayhem') saveServerUrl(serverUrl)
           setError(null)
           setConnecting(true)
-          void start(name, playMode, serverUrl.trim(), roomCode)
+          void start(name, playMode, serverUrl.trim(), roomCode, customMap)
         }}
       >
         <input
@@ -245,7 +269,25 @@ export default function App() {
           />
         )}
         {playMode === 'host' && (
-          <p className="hint">Sunucu bu sekmede çalışır: sekmeyi açık tut. Kodu ya da linki arkadaşlarına gönder.</p>
+          <>
+            <p className="hint">Sunucu bu sekmede çalışır: sekmeyi açık tut. Kodu ya da linki arkadaşlarına gönder.</p>
+            <div className="modes" role="group" aria-label="Harita">
+              <button type="button" aria-pressed={!customMap} onClick={() => chooseCustomMap(null)}>
+                Rastgele harita
+              </button>
+              <button type="button" aria-pressed={!!customMap} onClick={() => setEditing(true)}>
+                {customMap ? 'Haritamı düzenle' : 'Harita çiz'}
+              </button>
+            </div>
+            {customMap && (
+              <p className="hint">
+                Çizdiğin harita kullanılacak,{' '}
+                {customMap.spawns.length > 0
+                  ? `${customMap.spawns.length} doğma noktası.`
+                  : 'doğma noktası yok: rastgele yerlerde doğulur.'}
+              </p>
+            )}
+          </>
         )}
 
         <div className="modes" role="group" aria-label="Atış modu">

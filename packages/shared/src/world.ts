@@ -40,6 +40,7 @@ import type {
   TurnState,
   WorldState,
 } from './protocol.ts'
+import { decodeMask, type CustomMap } from './mapcodec.ts'
 import { Terrain } from './terrain.ts'
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 32)
@@ -51,6 +52,8 @@ export interface WorldOptions {
   bots?: number
   /** Mayhem: botlar `Bot1`, `Bot2`... adını alır, her karakter farklı renkte çizilir. */
   mayhem?: boolean
+  /** Çizilmiş harita: her tur bu harita kurulur, oyuncular verilen noktalarda doğar. */
+  custom?: CustomMap
 }
 
 /**
@@ -92,11 +95,23 @@ export class World {
   private overTime = 0
 
   private readonly mayhem: boolean
+  /** Çizilmiş harita varsa: kodlanmış hali (istemcilere gider), çözülmüş maske ve doğma noktaları. */
+  private readonly customText: string | null = null
+  private readonly customMask: Uint8Array | null = null
+  private readonly spawns: { x: number; y: number }[] = []
+  /** Bu turda henüz kullanılmamış doğma noktaları (karışık sırada). */
+  private spawnQueue: { x: number; y: number }[] = []
 
-  constructor({ seed = randomSeed(), bots = 0, mayhem = false }: WorldOptions = {}) {
+  constructor({ seed = randomSeed(), bots = 0, mayhem = false, custom }: WorldOptions = {}) {
     this.mayhem = mayhem
     this.seed = seed
-    this.terrain = new Terrain(seed)
+    const mask = custom ? decodeMask(custom.mask) : null
+    if (custom && mask) {
+      this.customText = custom.mask
+      this.customMask = mask
+      this.spawns = custom.spawns.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
+    }
+    this.terrain = new Terrain(seed, this.customMask)
     for (let i = 0; i < bots; i++) {
       this.addCharacter(mayhem ? `Bot${i + 1}` : bots > 1 ? `Bot ${i + 1}` : 'Bot', true)
     }
@@ -123,7 +138,9 @@ export class World {
   }
 
   private mapInfo(): MapInfo {
-    return { seed: this.seed, craters: [...this.craters] }
+    const map: MapInfo = { seed: this.seed, craters: [...this.craters] }
+    if (this.customText) map.mask = this.customText
+    return map
   }
 
   /** `from`: mesajı gönderen oyuncu (bağlantıdan bilinir), join için null. */
@@ -548,8 +565,9 @@ export class World {
   /** Yeni harita kurar, mermileri temizler, herkesi canı dolu yeniden doğurur, sırayı başlatır. */
   private startNewRound(): ServerMessage {
     this.seed = randomSeed()
-    this.terrain = new Terrain(this.seed)
+    this.terrain = new Terrain(this.seed, this.customMask)
     this.craters = []
+    this.spawnQueue = [] // her tur doğma noktaları yeniden karıştırılır
     this.projectiles = []
     this.winnerId = null
     this.overTime = 0
@@ -568,8 +586,40 @@ export class World {
     return { type: 'round', state: this.state(), map: this.mapInfo() }
   }
 
-  /** Rastgele, yerde duran bir doğma noktası. Çevresindeki en yüksek zeminin üstüne yerleşir. */
+  /**
+   * Doğma noktası. Çizilmiş haritada noktalar varsa onlardan biri (bir turda herkes farklı
+   * noktada, noktalar bitince yeniden), yoksa rastgele, yerde duran bir yer.
+   */
   private spawnPoint(): { x: number; y: number } {
+    if (this.spawns.length > 0) {
+      if (this.spawnQueue.length === 0) {
+        this.spawnQueue = [...this.spawns]
+        for (let i = this.spawnQueue.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1))
+          ;[this.spawnQueue[i], this.spawnQueue[j]] = [this.spawnQueue[j], this.spawnQueue[i]]
+        }
+      }
+      return this.placeAt(this.spawnQueue.pop()!)
+    }
+    return this.randomSpawnPoint()
+  }
+
+  /** Noktayı dünya içine alır; toprağın içindeyse karakter sığana kadar yukarı çıkarır. Boşluktaysa düşer. */
+  private placeAt(p: { x: number; y: number }): { x: number; y: number } {
+    const x = Math.max(PLAYER_RADIUS, Math.min(WORLD_WIDTH - PLAYER_RADIUS, p.x))
+    let y = Math.max(PLAYER_RADIUS + 1, Math.min(WORLD_HEIGHT - PLAYER_RADIUS, p.y))
+    const blocked = (cy: number) => {
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+        if (this.terrain.isSolid(x + Math.cos(a) * PLAYER_RADIUS, cy + Math.sin(a) * PLAYER_RADIUS)) return true
+      }
+      return this.terrain.isSolid(x, cy)
+    }
+    while (y > PLAYER_RADIUS + 1 && blocked(y)) y--
+    return { x, y }
+  }
+
+  /** Rastgele, yerde duran bir doğma noktası. Çevresindeki en yüksek zeminin üstüne yerleşir. */
+  private randomSpawnPoint(): { x: number; y: number } {
     const margin = PLAYER_RADIUS + 20
     for (let attempt = 0; attempt < 30; attempt++) {
       const x = margin + Math.random() * (WORLD_WIDTH - 2 * margin)

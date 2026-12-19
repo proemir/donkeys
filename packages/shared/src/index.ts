@@ -1,6 +1,7 @@
 export * from './constants.ts'
 export * from './protocol.ts'
 export { Terrain } from './terrain.ts'
+export { decodeMask, encodeMask, MAX_SPAWNS, type CustomMap } from './mapcodec.ts'
 export { parseClientMessage } from './validate.ts'
 export { chargeRatio, distanceToPower, powerToLeapSpeed, powerToSpeed } from './weapon.ts'
 export { World, type WorldOptions } from './world.ts'

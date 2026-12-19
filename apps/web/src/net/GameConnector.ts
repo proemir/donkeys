@@ -1,3 +1,4 @@
+import type { CustomMap } from '@donkeys/shared'
 import type { GameClient } from './GameClient.ts'
 import { LocalGameClient } from './LocalGameClient.ts'
 import { PeerGameClient } from './PeerGameClient.ts'
@@ -12,7 +13,7 @@ export type Endpoint =
   /** Ayrı çalışan sunucu (Socket.IO). Sunucu mantığı apps/server'da, GameServer'ı kullanır. */
   | { kind: 'socket'; url: string }
   /** Bu sekmede sunucu kur (GameServer burada çalışır), diğerleri WebRTC ile bağlanır. */
-  | { kind: 'p2p-host' }
+  | { kind: 'p2p-host'; custom?: CustomMap }
   /** Başka birinin sekmesinde kurulan odaya WebRTC ile katıl. */
   | { kind: 'p2p-join'; code: string }
 
@@ -42,7 +43,7 @@ export class GameConnector {
       case 'p2p-host': {
         let room
         try {
-          room = await hostRoom()
+          room = await hostRoom(endpoint.custom)
         } catch (err) {
           throw new Error(`Oda kurulamadı: ${err instanceof Error ? err.message : String(err)}`)
         }

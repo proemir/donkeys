@@ -45,9 +45,11 @@ export interface Crater {
   len?: number
 }
 
-/** Haritayı yeniden kurmak için: seed'den başlangıç şekli, sonra çukurlar sırayla. */
+/** Haritayı yeniden kurmak için: seed'den (ya da çizilmiş maskeden) başlangıç şekli, sonra çukurlar sırayla. */
 export interface MapInfo {
   seed: number
+  /** Çizilmiş harita (oda kuran çizdiyse): `encodeMask` çıktısı. Varsa seed yerine bu kullanılır. */
+  mask?: string
   craters: Crater[]
 }
 

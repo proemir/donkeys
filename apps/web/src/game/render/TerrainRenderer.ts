@@ -1,4 +1,4 @@
-import { Terrain, WORLD_HEIGHT, WORLD_WIDTH, type Crater, type MapInfo } from '@donkeys/shared'
+import { decodeMask, Terrain, WORLD_HEIGHT, WORLD_WIDTH, type Crater, type MapInfo } from '@donkeys/shared'
 
 const BODY = [88, 88, 92]
 const SURFACE = [124, 124, 130] // yüzeye yakın açık şerit
@@ -14,7 +14,7 @@ export class TerrainRenderer {
   private ctx: CanvasRenderingContext2D
 
   constructor(map: MapInfo) {
-    this.terrain = new Terrain(map.seed)
+    this.terrain = new Terrain(map.seed, map.mask ? decodeMask(map.mask) : null)
     this.canvas.width = WORLD_WIDTH
     this.canvas.height = WORLD_HEIGHT
     this.ctx = this.canvas.getContext('2d')!

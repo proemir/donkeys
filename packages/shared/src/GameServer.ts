@@ -2,7 +2,7 @@ import { IDLE_KICK_SECONDS, MAYHEM_BOTS, MAYHEM_MAX_SPEED, TICK_RATE } from './c
 import type { PlayerId, ServerMessage } from './protocol.ts'
 import type { ServerConnection, ServerTransport } from './transport.ts'
 import { parseClientMessage } from './validate.ts'
-import { World } from './world.ts'
+import { World, type WorldOptions } from './world.ts'
 
 /** Bir tick'te işlenebilecek en uzun süre: sunucu takılırsa fizik patlamasın. */
 const MAX_DT = 0.1
@@ -30,7 +30,7 @@ interface PlayerSession {
  */
 export class GameServer {
   // Ana dünya: oyuncular burada oynar.
-  private world = new World()
+  private world: World
   // Mayhem dünyası: 10 bot birbirine karşı oynar, bağlananlar izler. Kimse izlemiyorsa çalıştırılmaz.
   private mayhemWorld = new World({ bots: MAYHEM_BOTS, mayhem: true })
   /** Oyuna katılmış (join etmiş) bağlantılar: yayınlar sadece bunlara gider. */
@@ -52,8 +52,10 @@ export class GameServer {
   /**
    * `scheduler`: döngüyü ne sürer. Varsayılan setInterval. Tarayıcıda arka plandaki sekme
    * setInterval'ı yavaşlatır, host sekmesi için yavaşlamayan bir zamanlayıcı verilebilir.
+   * `worldOptions`: ana dünyanın ayarları (ör. oda kuranın çizdiği harita).
    */
-  constructor(transport: ServerTransport, scheduler: Scheduler = defaultScheduler) {
+  constructor(transport: ServerTransport, scheduler: Scheduler = defaultScheduler, worldOptions: WorldOptions = {}) {
+    this.world = new World(worldOptions)
     this.transport = transport
     this.scheduler = scheduler
     transport.onConnection((conn) => this.handleConnection(conn))
