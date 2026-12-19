@@ -232,8 +232,6 @@ export class Game {
         // uzak zıplama: hakkı olmalı ve yerde olmalı
         leap: myTurn && me.grounded && (free || turn.leapsLeft > 0),
       }
-      // seçili skill kullanılamaz hale gelince silaha dön (örn. havadayken)
-      if (this.skill === 'leap' && !available.leap) this.skill = 'weapon'
       drawSkillBar(ctx, this.skill, available, turn.leapsLeft)
     }
     this.drawTurnBanner(ctx, me?.hp ?? 1)

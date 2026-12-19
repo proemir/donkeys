@@ -37,7 +37,7 @@ export function drawSkillBar(
   ctx.textBaseline = 'middle'
   for (const chip of chips) {
     const usable = available[chip.skill]
-    const active = chip.skill === selected && usable
+    const active = chip.skill === selected // seçim kullanılamasa da görünür kalır, sadece karartılır
 
     ctx.globalAlpha = usable ? 1 : 0.3 // kullanılamayan skill karartılır
     ctx.beginPath()
