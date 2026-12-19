@@ -117,3 +117,5 @@ export type ServerMessage =
   /** Sunucu performans ölçümü (mayhem odasına her saniye): son saniyedeki tick süreleri. */
   | { type: 'stats'; speed: number; tickAvgMs: number; tickMaxMs: number; players: number; projectiles: number }
   | ({ type: 'crater'; blast: boolean } & Crater)
+  /** Uzun süre mesaj gelmediği için (ekran kapandı, sekme gizlendi) oyundan düşürüldün; karakterin silindi. */
+  | { type: 'kicked'; reason: 'idle' }

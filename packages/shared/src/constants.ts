@@ -39,6 +39,11 @@ export const BLAST_MAX_DAMAGE = 50
 export const ROUND_RESTART_DELAY = 4
 /** Bir oyuncunun sırasının uzunluğu, saniye. Ateş edilince sayaç durur. */
 export const TURN_TIME = 20
+/**
+ * Oyuncudan bu kadar saniye hiç mesaj gelmezse oyundan düşürülür (karakteri silinir).
+ * İstemci her karede girdi gönderir; ekran kapanınca / sekme gizlenince bu durur.
+ */
+export const IDLE_KICK_SECONDS = 5
 /** Mermi bittikten sonra sıra geçmeden önce minimum bekleme (patlama etkileri otursun) */
 export const TURN_SETTLE_TIME = 0.8
 /** Biri havada/düşerken sıra en fazla bu kadar beklenir */

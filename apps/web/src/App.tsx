@@ -39,6 +39,17 @@ function endpointFor(mode: PlayMode, url: string, room: string): Endpoint {
   }
 }
 
+/** Sayfa görünürse hemen, gizliyse tekrar görünür olunca bir kez çalıştırır. */
+function rejoinWhenVisible(run: () => void) {
+  if (document.visibilityState === 'visible') return run()
+  const onChange = () => {
+    if (document.visibilityState !== 'visible') return
+    document.removeEventListener('visibilitychange', onChange)
+    run()
+  }
+  document.addEventListener('visibilitychange', onChange)
+}
+
 /** Paylaşılan link (?room=KOD) ile açıldıysa kod. */
 const roomFromUrl = () => new URLSearchParams(window.location.search).get('room')?.trim() ?? ''
 
@@ -97,7 +108,15 @@ export default function App() {
       pendingRef.current = []
       attachedRef.current = false
       client.onMessage((msg) => {
-        if (msg.type === 'joined') {
+        if (msg.type === 'kicked') {
+          if (connected.roomCode) {
+            // oda kuran: oda (sunucu) bu sekmede çalışıyor, kapatma. Sekmeye dönünce yeniden katıl.
+            rejoinWhenVisible(() => client.send({ type: 'join', name: playerName }))
+          } else {
+            leaveClient()
+            setError('Ekranın kapandığı ya da sekme arka planda kaldığı için oyundan düşürüldün.')
+          }
+        } else if (msg.type === 'joined') {
           setSession({
             client,
             playerId: msg.playerId,

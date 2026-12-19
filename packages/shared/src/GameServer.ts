@@ -1,4 +1,4 @@
-import { MAYHEM_BOTS, MAYHEM_MAX_SPEED, TICK_RATE } from './constants.ts'
+import { IDLE_KICK_SECONDS, MAYHEM_BOTS, MAYHEM_MAX_SPEED, TICK_RATE } from './constants.ts'
 import type { PlayerId, ServerMessage } from './protocol.ts'
 import type { ServerConnection, ServerTransport } from './transport.ts'
 import { parseClientMessage } from './validate.ts'
@@ -15,6 +15,14 @@ const defaultScheduler: Scheduler = (callback, ms) => {
   return () => clearInterval(timer)
 }
 
+/** Oyuna katılmış bir bağlantının takibi. */
+interface PlayerSession {
+  /** Bu bağlantıdan son mesajın geldiği an (ms). */
+  lastSeen: number
+  /** Oyuncuyu düşürür: karakter silinir, istemciye 'kicked' gider. */
+  kick: () => void
+}
+
 /**
  * Oyun sunucusu: dünyalar, oyuncu/izleyici takibi ve oyun döngüsü. Ağdan bağımsızdır:
  * bağlantılar `ServerTransport` üzerinden gelir (Node'da Socket.IO, tarayıcıda WebRTC).
@@ -26,7 +34,7 @@ export class GameServer {
   // Mayhem dünyası: 10 bot birbirine karşı oynar, bağlananlar izler. Kimse izlemiyorsa çalıştırılmaz.
   private mayhemWorld = new World({ bots: MAYHEM_BOTS, mayhem: true })
   /** Oyuna katılmış (join etmiş) bağlantılar: yayınlar sadece bunlara gider. */
-  private players = new Set<ServerConnection>()
+  private players = new Map<ServerConnection, PlayerSession>()
   /** Mayhem'i izleyenler. */
   private watchers = new Set<ServerConnection>()
   private stopLoop: (() => void) | null = null
@@ -75,9 +83,20 @@ export class GameServer {
     let playerId: PlayerId | null = null
     let spectating = false
 
+    /** Sessiz kalan oyuncuyu ölmüş gibi oyundan çıkar. Bağlantı açık kalır: geri gelince yeniden katılabilir. */
+    const kick = () => {
+      if (!playerId) return
+      this.world.handle(playerId, { type: 'leave' })
+      this.players.delete(conn)
+      playerId = null
+      conn.send({ type: 'kicked', reason: 'idle' })
+    }
+
     conn.onMessage((raw) => {
       const msg = parseClientMessage(raw)
       if (!msg) return // geçersiz mesaj: sessizce yok say
+      const session = this.players.get(conn)
+      if (session) session.lastSeen = performance.now()
 
       if (msg.type === 'spectate') {
         if (playerId || spectating) return
@@ -101,7 +120,7 @@ export class GameServer {
         const [joined] = this.world.handle(null, msg)
         if (joined?.type !== 'joined') return
         playerId = joined.playerId
-        this.players.add(conn)
+        this.players.set(conn, { lastSeen: performance.now(), kick })
         conn.send(joined)
         return
       }
@@ -122,7 +141,7 @@ export class GameServer {
     })
   }
 
-  private broadcast(targets: Set<ServerConnection>, msg: ServerMessage) {
+  private broadcast(targets: Iterable<ServerConnection>, msg: ServerMessage) {
     for (const conn of targets) conn.send(msg)
   }
 
@@ -138,11 +157,20 @@ export class GameServer {
     })
   }
 
+  /** IDLE_KICK_SECONDS boyunca hiç mesaj göndermeyen oyuncuları düşürür (sırası boşa beklenmesin). */
+  private kickIdlePlayers() {
+    const limit = performance.now() - IDLE_KICK_SECONDS * 1000
+    for (const session of this.players.values()) {
+      if (session.lastSeen < limit) session.kick() // Map'ten gezerken silmek güvenli
+    }
+  }
+
   /** Dünyaları ilerlet, olayları ve güncel durumu yayınla. */
   private tick(dt: number) {
+    this.kickIdlePlayers()
     const events = this.world.tick(dt)
-    for (const event of events) this.broadcast(this.players, event)
-    this.broadcast(this.players, { type: 'state', state: this.world.state() })
+    for (const event of events) this.broadcast(this.players.keys(), event)
+    this.broadcast(this.players.keys(), { type: 'state', state: this.world.state() })
 
     if (this.watchers.size === 0) return
     // hız N ise bu gerçek tick'te N simülasyon adımı çalışır (fizik adımı küçük kalır)
