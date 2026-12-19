@@ -15,6 +15,7 @@ import { drawSkillBar, type Skill } from './render/SkillBar.ts'
 import { View } from './View.ts'
 import { CharacterRenderer } from './render/CharacterRenderer.ts'
 import { ChargeBar } from './render/ChargeBar.ts'
+import { BeamRenderer } from './render/BeamRenderer.ts'
 import { ExplosionRenderer } from './render/ExplosionRenderer.ts'
 import { ProjectileRenderer } from './render/ProjectileRenderer.ts'
 import { TerrainRenderer } from './render/TerrainRenderer.ts'
@@ -33,7 +34,8 @@ export class Game {
   private readonly projectiles = new ProjectileRenderer()
   private readonly chargeBar = new ChargeBar()
   private readonly explosions = new ExplosionRenderer()
-  /** Seçili skill: 1 = silah, 2 = uzak zıplama, 3 = kazma. Her sıra başında silaha döner. */
+  private readonly beams = new BeamRenderer()
+  /** Seçili skill: 1 = silah, 2 = uzak zıplama, 3 = kazma, 4 = kamehameha. Her sıra başında silaha döner. */
   private skill: Skill = 'weapon'
   private wasMyTurn = false
   private raf = 0
@@ -61,14 +63,14 @@ export class Game {
       const aim = this.aim()
       const power = this.power(held)
       if (this.skill === 'dig') return // kazma basılı tutulunca frame() içinde gönderilir
-      client.send(
-        this.skill === 'leap' ? { type: 'leap', aim, power } : { type: 'fire', aim, power },
-      )
+      if (this.skill === 'beam') client.send({ type: 'beam', aim })
+      else client.send(this.skill === 'leap' ? { type: 'leap', aim, power } : { type: 'fire', aim, power })
     })
     this.input.onKeyPress = (code) => {
       if (code === 'Digit1' || code === 'Numpad1') this.skill = 'weapon'
       if (code === 'Digit2' || code === 'Numpad2') this.skill = 'leap'
       if (code === 'Digit3' || code === 'Numpad3') this.skill = 'dig'
+      if (code === 'Digit4' || code === 'Numpad4') this.skill = 'beam'
       if (code === 'Enter' || code === 'NumpadEnter') {
         // atışını yaptıysan kalan süreyi beklemeden sırayı bitir (sunucu da doğrular)
         const { turn } = this.state
@@ -91,12 +93,14 @@ export class Game {
     if (msg.type === 'state') this.state = msg.state
     if (msg.type === 'crater') {
       this.terrain.applyCrater(msg)
-      if (msg.blast) this.explosions.add(msg.x, msg.y) // kazmada patlama efekti yok
+      if (msg.len !== undefined && msg.a !== undefined) this.beams.add(msg.x, msg.y, msg.a, msg.len, msg.r)
+      else if (msg.blast) this.explosions.add(msg.x, msg.y) // kazmada patlama efekti yok
     }
     if (msg.type === 'round') {
       // yeni tur: yeni harita ve herkes yeniden doğdu
       this.terrain = new TerrainRenderer(msg.map)
       this.explosions.clear()
+      this.beams.clear()
       this.state = msg.state
     }
   }
@@ -211,6 +215,7 @@ export class Game {
 
     this.projectiles.draw(ctx, this.state.projectiles)
     this.explosions.draw(ctx)
+    this.beams.draw(ctx)
 
     const charge = this.input.chargeSeconds
     const me = this.me()
@@ -221,7 +226,7 @@ export class Game {
       if (p.id !== this.playerId || p.hp <= 0 || !myTurn || turn.shotUsed) continue
       // güç göstergesi sadece kendi karakterinde ve sıra sendeyken: şarj modunda tık
       // basılıyken, mesafe modunda hep (mouse'u yaklaştırıp uzaklaştırdıkça değişir)
-      if (this.skill === 'dig') continue // kazmada güç yok
+      if (this.skill === 'dig' || this.skill === 'beam') continue // güç ayarı yok
       if (this.shotMode === 'distance') this.chargeBar.draw(ctx, p, this.power(0))
       else if (charge !== null) this.chargeBar.draw(ctx, p, chargeRatio(charge))
     }
@@ -241,6 +246,8 @@ export class Game {
         leap: myTurn && me.grounded && (free || turn.leapsLeft > 0),
         // kazma: yerde ve hakkı olmalı, atıştan sonra da kullanılabilir
         dig: myTurn && me.grounded && (free || turn.digsLeft > 0),
+        // kamehameha: oyun boyu tek hak ve turdaki atış hakkı
+        beam: myTurn && !me.beamUsed && !turn.shotUsed,
       }
       drawSkillBar(ctx, this.skill, available, turn.leapsLeft, turn.digsLeft)
     }
@@ -250,7 +257,7 @@ export class Game {
     ctx.font = '11px system-ui, sans-serif'
     ctx.textAlign = 'left'
     ctx.fillText(
-      `Atış: ${this.shotMode === 'distance' ? 'mesafe' : 'basılı tut'}  ·  1/2/3: skill  ·  Esc: menü`,
+      `Atış: ${this.shotMode === 'distance' ? 'mesafe' : 'basılı tut'}  ·  1-4: skill  ·  Esc: menü`,
       10,
       18,
     )

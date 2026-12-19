@@ -36,6 +36,39 @@ export class Terrain {
     return this.cells[yi * WORLD_WIDTH + xi] === 1
   }
 
+  /** Çukuru uygular: daire ya da ışın (dikdörtgen). Değişen bölgeyi döndürür. */
+  carveCrater(c: { x: number; y: number; r: number; a?: number; len?: number }): DirtyRect {
+    if (c.len !== undefined && c.a !== undefined) return this.carveBeam(c.x, c.y, c.a, c.len, c.r)
+    return this.carve(c.x, c.y, c.r)
+  }
+
+  /** (ox, oy)'den angle yönünde length uzunlukta, yarı kalınlığı halfWidth dikdörtgeni siler. */
+  carveBeam(ox: number, oy: number, angle: number, length: number, halfWidth: number): DirtyRect {
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    const ex = ox + cos * length
+    const ey = oy + sin * length
+    const pad = halfWidth + 1
+    const x0 = Math.max(0, Math.floor(Math.min(ox, ex) - pad))
+    const x1 = Math.min(WORLD_WIDTH - 1, Math.ceil(Math.max(ox, ex) + pad))
+    const y0 = Math.max(0, Math.floor(Math.min(oy, ey) - pad))
+    const y1 = Math.min(WORLD_HEIGHT - 1, Math.ceil(Math.max(oy, ey) + pad))
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const dx = x + 0.5 - ox
+        const dy = y + 0.5 - oy
+        const along = dx * cos + dy * sin
+        const across = -dx * sin + dy * cos
+        if (along >= 0 && along <= length && Math.abs(across) <= halfWidth) {
+          this.cells[y * WORLD_WIDTH + x] = 0
+        }
+      }
+    }
+    const dirty = { x0, y0, x1: x1 + 1, y1: y1 + 1 }
+    this.removeDebris(x0 - 1, y0 - 1, x1 + 1, y1 + 1, dirty)
+    return dirty
+  }
+
   /** Dairenin içinde kaç dolu piksel var (kazmanın boşa gidip gitmeyeceğini anlamak için). */
   countSolid(cx: number, cy: number, r: number): number {
     const r2 = r * r

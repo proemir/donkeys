@@ -18,12 +18,12 @@ export class TerrainRenderer {
     this.canvas.width = WORLD_WIDTH
     this.canvas.height = WORLD_HEIGHT
     this.ctx = this.canvas.getContext('2d')!
-    for (const c of map.craters) this.terrain.carve(c.x, c.y, c.r)
+    for (const c of map.craters) this.terrain.carveCrater(c)
     this.paint(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
   }
 
   applyCrater(c: Crater) {
-    const d = this.terrain.carve(c.x, c.y, c.r)
+    const d = this.terrain.carveCrater(c)
     const pad = 6 // yüzey şeridi komşu pikselleri de etkiler
     this.paint(d.x0 - pad, d.y0 - pad, d.x1 + pad, d.y1 + pad)
   }

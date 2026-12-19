@@ -1,5 +1,8 @@
 import { BotBrain } from './bot.ts'
 import {
+  BEAM_DAMAGE,
+  BEAM_HALF_WIDTH,
+  BEAM_LENGTH,
   BLAST_KNOCKBACK,
   BLAST_MAX_DAMAGE,
   CHARACTER_FRICTION,
@@ -164,6 +167,41 @@ export class World {
         this.craters.push(hole)
         // delik herkese gitmeli, handle() sadece göndericiye cevap verir: sonraki tick'te yayınlanır
         this.queuedEvents.push({ type: 'crater', blast: false, ...hole })
+        return []
+      }
+      case 'beam': {
+        const character = this.characterOf(from)
+        if (!character || !this.canAct(character) || !Number.isFinite(msg.aim)) return []
+        if (character.beamUsed) return [] // oyun boyu tek hak
+        if (this.phase === 'active') {
+          if (this.shotUsed) return [] // ışın turdaki atış hakkını harcar
+          this.shotUsed = true
+        }
+        character.beamUsed = true
+        character.aim = msg.aim
+        const beam = {
+          x: Math.round(character.x),
+          y: Math.round(character.y),
+          r: BEAM_HALF_WIDTH,
+          a: msg.aim,
+          len: BEAM_LENGTH,
+        }
+        this.terrain.carveBeam(beam.x, beam.y, beam.a, beam.len, beam.r)
+        this.craters.push(beam)
+        this.queuedEvents.push({ type: 'crater', blast: false, ...beam })
+        // ışına değen herkes (kendisi hariç) hasar alır: karakter dairesi dikdörtgene değiyorsa
+        const cos = Math.cos(beam.a)
+        const sin = Math.sin(beam.a)
+        for (const c of this.characters.values()) {
+          if (c === character || !c.alive) continue
+          const dx = c.x - beam.x
+          const dy = c.y - beam.y
+          const along = dx * cos + dy * sin
+          const across = -dx * sin + dy * cos
+          const outX = Math.max(0, -along, along - beam.len)
+          const outY = Math.max(0, Math.abs(across) - beam.r)
+          if (Math.hypot(outX, outY) <= PLAYER_RADIUS) c.damage(BEAM_DAMAGE)
+        }
         return []
       }
       case 'endTurn': {

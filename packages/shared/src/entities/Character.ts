@@ -32,6 +32,8 @@ export class Character {
   /** Silahın baktığı yön, radyan (0 = sağ). */
   aim = 0
   hp = PLAYER_MAX_HP
+  /** Kamehameha kullanıldı mı. Oyun boyu bir kez: yeni turda sıfırlanmaz. */
+  beamUsed = false
 
   private vx = 0
   private vy = 0
@@ -212,6 +214,7 @@ export class Character {
       aim: this.aim,
       hp: this.hp,
       grounded: this.onGround,
+      beamUsed: this.beamUsed,
     }
   }
 

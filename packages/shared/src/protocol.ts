@@ -11,6 +11,8 @@ export interface Player {
   hp: number
   /** Yere basıyor mu? (Uzak zıplama sadece yerdeyken kullanılabilir, arayüz bunu gösterir.) */
   grounded: boolean
+  /** Kamehameha oyun boyu bir kez kullanılır; kullanıldı mı */
+  beamUsed: boolean
 }
 
 export interface Projectile {
@@ -22,11 +24,17 @@ export interface Projectile {
   vy: number
 }
 
-/** Zeminde açılmış çukur (daire). Haritayı yeniden kurmak için sırayla uygulanır. */
+/**
+ * Zeminde açılmış boşluk. Haritayı yeniden kurmak için sırayla uygulanır.
+ * Varsayılan: (x, y) merkezli, r yarıçaplı daire.
+ * `len` varsa ışın: (x, y)'den `a` radyan yönünde len uzunlukta, yarı kalınlığı r dikdörtgen.
+ */
 export interface Crater {
   x: number
   y: number
   r: number
+  a?: number
+  len?: number
 }
 
 /** Haritayı yeniden kurmak için: seed'den başlangıç şekli, sonra çukurlar sırayla. */
@@ -76,6 +84,8 @@ export type ClientMessage =
   | { type: 'leap'; aim: number; power: number }
   /** Kazma (skill): aim yönünde küçük bir delik açar. Turda 10 hak, yerdeyken, basılı tutulabilir. */
   | { type: 'dig'; aim: number }
+  /** Kamehameha (skill): aim yönünde ışın. Oyun boyu 1 hak, turdaki atışı harcar. */
+  | { type: 'beam'; aim: number }
   /** Sırayı erken bitir. Sadece sıradaki oyuncu ve atışını yaptıktan sonra geçerli. */
   | { type: 'endTurn' }
   /** Oyundan ayrıl: karakter dünyadan kaldırılır. */

@@ -30,6 +30,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
         : null
     case 'dig':
       return isNumber(m.aim) ? { type: 'dig', aim: m.aim } : null
+    case 'beam':
+      return isNumber(m.aim) ? { type: 'beam', aim: m.aim } : null
     case 'endTurn':
       return { type: 'endTurn' }
     case 'leave':
