@@ -11,7 +11,7 @@ export interface Player {
   hp: number
   /** Yere basıyor mu? (Uzak zıplama sadece yerdeyken kullanılabilir, arayüz bunu gösterir.) */
   grounded: boolean
-  /** Kamehameha oyun boyu bir kez kullanılır; kullanıldı mı */
+  /** Kamehameha round başına bir kez kullanılır; kullanıldı mı */
   beamUsed: boolean
 }
 
@@ -84,7 +84,7 @@ export type ClientMessage =
   | { type: 'leap'; aim: number; power: number }
   /** Kazma (skill): aim yönünde küçük bir delik açar. Turda 10 hak, yerdeyken, basılı tutulabilir. */
   | { type: 'dig'; aim: number }
-  /** Kamehameha (skill): aim yönünde ışın. Oyun boyu 1 hak, turdaki atışı harcar. */
+  /** Kamehameha (skill): aim yönünde ışın. Round başına 1 hak, turdaki atışı harcar. */
   | { type: 'beam'; aim: number }
   /** Sırayı erken bitir. Sadece sıradaki oyuncu ve atışını yaptıktan sonra geçerli. */
   | { type: 'endTurn' }

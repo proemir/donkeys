@@ -172,7 +172,7 @@ export class World {
       case 'beam': {
         const character = this.characterOf(from)
         if (!character || !this.canAct(character) || !Number.isFinite(msg.aim)) return []
-        if (character.beamUsed) return [] // oyun boyu tek hak
+        if (character.beamUsed) return [] // round başına tek hak
         if (this.phase === 'active') {
           if (this.shotUsed) return [] // ışın turdaki atış hakkını harcar
           this.shotUsed = true

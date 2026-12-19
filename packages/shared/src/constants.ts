@@ -66,7 +66,7 @@ export const CHARACTER_FRICTION = 0.4
 export const CHARACTER_RESTITUTION = 0.2
 /** Patlamanın merkezde karakterlere verdiği en yüksek hız, piksel / saniye (mesafeyle doğrusal azalır) */
 export const BLAST_KNOCKBACK = 650
-/** Kamehameha (skill): oyun boyu 1 kullanım. Dikdörtgen ışın, nişan yönünde ekranın sonuna kadar */
+/** Kamehameha (skill): round başına (yeni harita gelene kadar) 1 kullanım. Dikdörtgen ışın, nişan yönünde ekranın sonuna kadar */
 export const BEAM_LENGTH = 1500
 /** Işının yarı kalınlığı (toplam 50 piksel) */
 export const BEAM_HALF_WIDTH = 25

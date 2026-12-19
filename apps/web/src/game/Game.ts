@@ -246,7 +246,7 @@ export class Game {
         leap: myTurn && me.grounded && (free || turn.leapsLeft > 0),
         // kazma: yerde ve hakkı olmalı, atıştan sonra da kullanılabilir
         dig: myTurn && me.grounded && (free || turn.digsLeft > 0),
-        // kamehameha: oyun boyu tek hak ve turdaki atış hakkı
+        // kamehameha: round başına tek hak ve turdaki atış hakkı
         beam: myTurn && !me.beamUsed && !turn.shotUsed,
       }
       drawSkillBar(ctx, this.skill, available, turn.leapsLeft, turn.digsLeft)

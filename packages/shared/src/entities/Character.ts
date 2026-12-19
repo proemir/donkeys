@@ -32,7 +32,7 @@ export class Character {
   /** Silahın baktığı yön, radyan (0 = sağ). */
   aim = 0
   hp = PLAYER_MAX_HP
-  /** Kamehameha kullanıldı mı. Oyun boyu bir kez: yeni turda sıfırlanmaz. */
+  /** Kamehameha kullanıldı mı. Round başına bir kez: herkes ölüp yeni harita gelince yenilenir. */
   beamUsed = false
 
   private vx = 0
@@ -76,6 +76,7 @@ export class Character {
     this.y = y
     this.aim = 0
     this.hp = PLAYER_MAX_HP
+    this.beamUsed = false // yeni turda kamehameha hakkı yenilenir
     this.vx = 0
     this.vy = 0
     this.jumping = false

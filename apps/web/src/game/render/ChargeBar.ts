@@ -1,14 +1,33 @@
-import { PLAYER_RADIUS, type Player } from '@donkeys/shared'
+import { MUZZLE_DISTANCE, type Player } from '@donkeys/shared'
 
-/** Atış şarj göstergesi: karakterin üstünde dolan çubuk. */
+const FULL_LENGTH = 70
+
+/**
+ * Güç göstergesi: silahın ucundan nişan yönünde uzanan çizgi. Güç arttıkça mor kısım
+ * uzar, soluk iz tam gücün nereye ulaşacağını gösterir (nişan almayı kolaylaştırır).
+ */
 export class ChargeBar {
   draw(ctx: CanvasRenderingContext2D, p: Player, ratio: number) {
-    const w = 26
-    const x = p.x - w / 2
-    const y = p.y - PLAYER_RADIUS - 36
-    ctx.fillStyle = '#333'
-    ctx.fillRect(x, y, w, 4)
-    ctx.fillStyle = '#a77bf3'
-    ctx.fillRect(x, y, w * ratio, 4)
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    ctx.rotate(p.aim)
+    ctx.lineCap = 'round'
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(MUZZLE_DISTANCE + 4, 0)
+    ctx.lineTo(MUZZLE_DISTANCE + 4 + FULL_LENGTH, 0)
+    ctx.stroke()
+
+    if (ratio > 0) {
+      ctx.strokeStyle = '#a77bf3'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(MUZZLE_DISTANCE + 4, 0)
+      ctx.lineTo(MUZZLE_DISTANCE + 4 + FULL_LENGTH * ratio, 0)
+      ctx.stroke()
+    }
+    ctx.restore()
   }
 }
