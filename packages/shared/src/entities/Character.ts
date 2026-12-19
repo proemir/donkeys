@@ -1,0 +1,136 @@
+import {
+  GRAVITY,
+  JUMP_SPEED,
+  MUZZLE_DISTANCE,
+  PLAYER_RADIUS,
+  PLAYER_SPEED,
+  PLAYER_STEP_HEIGHT,
+  WORLD_WIDTH,
+} from '../constants.ts'
+import type { Player, PlayerId } from '../protocol.ts'
+import type { Terrain } from '../terrain.ts'
+import { chargeToSpeed } from '../weapon.ts'
+import { Projectile } from './Projectile.ts'
+
+/** Çarpışma testinde topun çevresinde denenen noktalar. */
+const CIRCLE_POINTS = Array.from({ length: 32 }, (_, i) => {
+  const a = (i / 32) * Math.PI * 2
+  return [Math.cos(a) * PLAYER_RADIUS, Math.sin(a) * PLAYER_RADIUS] as const
+})
+
+/** Oyuncunun karakteri: konum, hız, hareket ve zemin çarpışması. */
+export class Character {
+  readonly id: PlayerId
+  readonly name: string
+  x: number
+  y: number
+  /** Silahın baktığı yön, radyan (0 = sağ). */
+  aim = 0
+
+  private vy = 0
+  private inputDx = 0
+  private inputJump = false
+
+  constructor(id: PlayerId, name: string, x: number, y: number) {
+    this.id = id
+    this.name = name
+    this.x = x
+    this.y = y
+  }
+
+  /** İstemciden gelen girdi. Geçersiz değerler yok sayılır. */
+  setInput(dx: number, jump: boolean, aim: number) {
+    if (Number.isFinite(aim)) this.aim = aim
+    this.inputDx = Number.isFinite(dx) ? clamp(dx, -1, 1) : 0
+    this.inputJump = jump === true
+  }
+
+  update(dt: number, terrain: Terrain) {
+    this.moveX(this.inputDx * PLAYER_SPEED * dt, this.isGrounded(terrain), terrain)
+
+    // zıplama (sadece yere basarken)
+    if (this.inputJump && this.isGrounded(terrain)) this.vy = -JUMP_SPEED
+
+    this.vy += GRAVITY * dt
+    this.moveY(this.vy * dt, terrain)
+  }
+
+  /** Namlu ucundan, verilen açıyla ve şarj süresine göre bir mermi üretir. */
+  shoot(aim: number, chargeSeconds: number, projectileId: string): Projectile {
+    this.aim = aim
+    const cos = Math.cos(aim)
+    const sin = Math.sin(aim)
+    const speed = chargeToSpeed(chargeSeconds)
+    return new Projectile(
+      projectileId,
+      this.id,
+      this.x + cos * MUZZLE_DISTANCE,
+      this.y + sin * MUZZLE_DISTANCE,
+      cos * speed,
+      sin * speed,
+    )
+  }
+
+  toState(): Player {
+    return { id: this.id, name: this.name, x: this.x, y: this.y, aim: this.aim }
+  }
+
+  /** Top (cx, cy) konumunda zemine değiyor mu? */
+  private hits(cx: number, cy: number, terrain: Terrain): boolean {
+    if (terrain.isSolid(cx, cy)) return true
+    for (const [ox, oy] of CIRCLE_POINTS) {
+      if (terrain.isSolid(cx + ox, cy + oy)) return true
+    }
+    return false
+  }
+
+  private isGrounded(terrain: Terrain): boolean {
+    return this.hits(this.x, this.y + 1, terrain)
+  }
+
+  /** Yatay hareket: 1 piksellik adımlarla, yerdeyken küçük yokuşları tırmanır. */
+  private moveX(move: number, grounded: boolean, terrain: Terrain) {
+    let remaining = Math.abs(move)
+    const dir = Math.sign(move)
+    while (remaining > 1e-6) {
+      const step = Math.min(1, remaining)
+      remaining -= step
+      const nx = clamp(this.x + dir * step, PLAYER_RADIUS, WORLD_WIDTH - PLAYER_RADIUS)
+      if (!this.hits(nx, this.y, terrain)) {
+        this.x = nx
+        continue
+      }
+      if (!grounded) break
+      let climbed = false
+      for (let up = 1; up <= PLAYER_STEP_HEIGHT; up++) {
+        if (!this.hits(nx, this.y - up, terrain)) {
+          this.x = nx
+          this.y -= up
+          climbed = true
+          break
+        }
+      }
+      if (!climbed) break
+    }
+  }
+
+  /** Dikey hareket: 1 piksellik adımlarla, bir şeye çarpınca durur. */
+  private moveY(move: number, terrain: Terrain) {
+    let remaining = Math.abs(move)
+    const dir = Math.sign(move)
+    while (remaining > 1e-6) {
+      const step = Math.min(1, remaining)
+      remaining -= step
+      const ny = this.y + dir * step
+      if (ny < PLAYER_RADIUS || this.hits(this.x, ny, terrain)) {
+        this.vy = 0
+        return
+      }
+      this.y = ny
+    }
+  }
+}
+
+function clamp(v: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, v))
+}

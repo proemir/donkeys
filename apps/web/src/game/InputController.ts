@@ -1,0 +1,90 @@
+import { WORLD_HEIGHT, WORLD_WIDTH } from '@donkeys/shared'
+import type { View } from './View.ts'
+
+const LEFT = ['KeyA', 'ArrowLeft']
+const RIGHT = ['KeyD', 'ArrowRight']
+const JUMP = ['KeyW', 'ArrowUp', 'Space']
+
+/** Klavye ve mouse: hareket yönü, zıplama, mouse konumu ve atış şarjı. */
+export class InputController {
+  /** Mouse'un dünya koordinatındaki konumu. */
+  readonly mouse = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 }
+
+  private keys = new Set<string>()
+  /** Sol tık basılı tutulmaya başlandığı an (ms), basılı değilse null. */
+  private chargeStart: number | null = null
+
+  private readonly canvas: HTMLCanvasElement
+  private readonly view: View
+  private readonly onRelease: (chargeSeconds: number) => void
+
+  /** `onRelease`: sol tık bırakılınca basılı tutma süresiyle (saniye) çağrılır. */
+  constructor(canvas: HTMLCanvasElement, view: View, onRelease: (chargeSeconds: number) => void) {
+    this.canvas = canvas
+    this.view = view
+    this.onRelease = onRelease
+  }
+
+  /** -1 (sol), 0, 1 (sağ) */
+  get moveX(): number {
+    return (RIGHT.some((k) => this.keys.has(k)) ? 1 : 0) - (LEFT.some((k) => this.keys.has(k)) ? 1 : 0)
+  }
+
+  get jump(): boolean {
+    return JUMP.some((k) => this.keys.has(k))
+  }
+
+  /** Atış şarjı başladıysa kaç saniyedir basılı, değilse null. */
+  get chargeSeconds(): number | null {
+    return this.chargeStart === null ? null : (performance.now() - this.chargeStart) / 1000
+  }
+
+  attach() {
+    window.addEventListener('keydown', this.onKeyDown)
+    window.addEventListener('keyup', this.onKeyUp)
+    window.addEventListener('blur', this.onBlur)
+    window.addEventListener('pointerup', this.onPointerUp)
+    this.canvas.addEventListener('pointermove', this.onPointerMove)
+    this.canvas.addEventListener('pointerdown', this.onPointerDown)
+  }
+
+  detach() {
+    window.removeEventListener('keydown', this.onKeyDown)
+    window.removeEventListener('keyup', this.onKeyUp)
+    window.removeEventListener('blur', this.onBlur)
+    window.removeEventListener('pointerup', this.onPointerUp)
+    this.canvas.removeEventListener('pointermove', this.onPointerMove)
+    this.canvas.removeEventListener('pointerdown', this.onPointerDown)
+  }
+
+  private onKeyDown = (e: KeyboardEvent) => {
+    this.keys.add(e.code)
+    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
+  }
+
+  private onKeyUp = (e: KeyboardEvent) => {
+    this.keys.delete(e.code)
+  }
+
+  private onBlur = () => {
+    this.keys.clear()
+    this.chargeStart = null // pencere odağı kaybolursa atış iptal
+  }
+
+  private onPointerDown = (e: PointerEvent) => {
+    if (e.button === 0) this.chargeStart = performance.now()
+  }
+
+  private onPointerUp = (e: PointerEvent) => {
+    if (e.button !== 0 || this.chargeStart === null) return
+    const charge = (performance.now() - this.chargeStart) / 1000
+    this.chargeStart = null
+    this.onRelease(charge)
+  }
+
+  private onPointerMove = (e: PointerEvent) => {
+    const p = this.view.toWorld(e.clientX, e.clientY)
+    this.mouse.x = p.x
+    this.mouse.y = p.y
+  }
+}
