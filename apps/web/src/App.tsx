@@ -3,9 +3,8 @@ import type { MapInfo, PlayerId, ServerMessage, WorldState } from '@donkeys/shar
 import GameCanvas from './GameCanvas.tsx'
 import { SHOT_MODES, type ShotMode } from './game/ShotMode.ts'
 import type { GameClient } from './net/GameClient.ts'
-import { LocalGameClient } from './net/LocalGameClient.ts'
+import { GameConnector, type Endpoint } from './net/GameConnector.ts'
 import { PLAY_MODES, type PlayMode } from './net/PlayMode.ts'
-import { SocketGameClient } from './net/SocketGameClient.ts'
 import {
   loadName,
   loadPlayMode,
@@ -22,16 +21,46 @@ interface Session {
   playerId: PlayerId
   state: WorldState
   map: MapInfo
+  /** Oda kurduysak: diğerlerinin katılması için kod. */
+  roomCode?: string
+}
+
+/** Menüdeki seçimi bağlantı hedefine çevirir. */
+function endpointFor(mode: PlayMode, url: string, room: string): Endpoint {
+  switch (mode) {
+    case 'solo':
+      return { kind: 'solo' }
+    case 'host':
+      return { kind: 'p2p-host' }
+    case 'join':
+      return { kind: 'p2p-join', code: room }
+    default:
+      return { kind: 'socket', url }
+  }
+}
+
+/** Paylaşılan link (?room=KOD) ile açıldıysa kod. */
+const roomFromUrl = () => new URLSearchParams(window.location.search).get('room')?.trim() ?? ''
+
+/** Açılışta otomatik bağlanılmayacak modlar: oda kurmak/katılmak bilinçli bir tıklama ister. */
+const AUTO_MODES: PlayMode[] = ['solo', 'online', 'mayhem']
+
+/** Açılışta otomatik başlatılacak mod: paylaşılan oda linki ya da kayıtlı mod. Yoksa menüde kal. */
+function autoStartMode(): PlayMode | null {
+  if (roomFromUrl()) return 'join'
+  const saved = loadPlayMode()
+  return AUTO_MODES.includes(saved) ? saved : null
 }
 
 export default function App() {
   const [name, setName] = useState(loadName)
   const [shotMode, setShotMode] = useState<ShotMode>(loadShotMode)
-  const [playMode, setPlayMode] = useState<PlayMode>(loadPlayMode)
+  const [playMode, setPlayMode] = useState<PlayMode>(() => (roomFromUrl() ? 'join' : loadPlayMode()))
   const [serverUrl, setServerUrl] = useState(loadServerUrl)
+  const [roomCode, setRoomCode] = useState(roomFromUrl)
   const [session, setSession] = useState<Session | null>(null)
   // Kayıtlı isim varsa açılışta otomatik bağlanılır, o yüzden baştan 'bağlanıyor' başlar.
-  const [connecting, setConnecting] = useState(() => loadName() !== '')
+  const [connecting, setConnecting] = useState(() => loadName() !== '' && autoStartMode() !== null)
   const [error, setError] = useState<string | null>(null)
 
   const clientRef = useRef<GameClient | null>(null)
@@ -50,26 +79,32 @@ export default function App() {
 
   /** Seçilen moda göre istemciyi kurar, bağlanır ve oyuna katılır. */
   const start = useCallback(
-    async (playerName: string, mode: PlayMode, url: string) => {
+    async (playerName: string, mode: PlayMode, url: string, room: string) => {
       if (startingRef.current) return
       startingRef.current = true
 
-      const client = mode === 'solo' ? new LocalGameClient() : new SocketGameClient(url)
+      let connected
       try {
-        await client.connect()
-      } catch {
-        client.close()
-        setError(`Sunucuya bağlanılamadı: ${url}`)
+        connected = await GameConnector.connect(endpointFor(mode, url, room))
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Bağlanılamadı')
         setConnecting(false)
         startingRef.current = false
         return
       }
+      const { client } = connected
 
       pendingRef.current = []
       attachedRef.current = false
       client.onMessage((msg) => {
         if (msg.type === 'joined') {
-          setSession({ client, playerId: msg.playerId, state: msg.state, map: msg.map })
+          setSession({
+            client,
+            playerId: msg.playerId,
+            state: msg.state,
+            map: msg.map,
+            roomCode: connected.roomCode,
+          })
         } else if (!attachedRef.current && msg.type !== 'state') {
           pendingRef.current.push(msg)
         }
@@ -91,9 +126,10 @@ export default function App() {
     if (autoStarted.current) return
     autoStarted.current = true
     const saved = loadName()
+    const mode = autoStartMode()
     // Açılışta bir kez, dış sistemle (sunucu bağlantısı) senkronize olmak için; setState'ler bağlantı bittikten sonra çalışır.
     // oxlint-disable-next-line react/set-state-in-effect
-    if (saved) void start(saved, loadPlayMode(), loadServerUrl())
+    if (saved && mode) void start(saved, mode, loadServerUrl(), roomFromUrl())
   }, [start])
 
   const takePending = useCallback(() => {
@@ -121,15 +157,18 @@ export default function App() {
 
   if (session) {
     return (
-      <GameCanvas
-        client={session.client}
-        playerId={session.playerId}
-        initialState={session.state}
-        initialMap={session.map}
-        shotMode={shotMode}
-        takePending={takePending}
-        onExit={exitToMenu}
-      />
+      <>
+        <GameCanvas
+          client={session.client}
+          playerId={session.playerId}
+          initialState={session.state}
+          initialMap={session.map}
+          shotMode={shotMode}
+          takePending={takePending}
+          onExit={exitToMenu}
+        />
+        {session.roomCode && <RoomBadge code={session.roomCode} />}
+      </>
     )
   }
 
@@ -141,10 +180,10 @@ export default function App() {
           e.preventDefault()
           if (!name.trim() || connecting) return
           saveName(name)
-          if (playMode !== 'solo') saveServerUrl(serverUrl)
+          if (playMode === 'online' || playMode === 'mayhem') saveServerUrl(serverUrl)
           setError(null)
           setConnecting(true)
-          void start(name, playMode, serverUrl.trim())
+          void start(name, playMode, serverUrl.trim(), roomCode)
         }}
       >
         <input
@@ -167,7 +206,7 @@ export default function App() {
             </button>
           ))}
         </div>
-        {playMode !== 'solo' && (
+        {(playMode === 'online' || playMode === 'mayhem') && (
           <input
             className="url"
             aria-label="Sunucu adresi"
@@ -175,6 +214,19 @@ export default function App() {
             value={serverUrl}
             onChange={(e) => setServerUrl(e.target.value)}
           />
+        )}
+        {playMode === 'join' && (
+          <input
+            className="url"
+            aria-label="Oda kodu"
+            placeholder="Oda kodu"
+            maxLength={8}
+            value={roomCode}
+            onChange={(e) => setRoomCode(e.target.value)}
+          />
+        )}
+        {playMode === 'host' && (
+          <p className="hint">Sunucu bu sekmede çalışır: sekmeyi açık tut. Kodu ya da linki arkadaşlarına gönder.</p>
         )}
 
         <div className="modes" role="group" aria-label="Atış modu">
@@ -191,12 +243,36 @@ export default function App() {
         </div>
         <p className="hint">{SHOT_MODES.find((m) => m.id === shotMode)?.hint}</p>
 
-        <button className="start" type="submit" disabled={(!name.trim() && playMode !== 'mayhem') || connecting}>
+        <button
+          className="start"
+          type="submit"
+          disabled={(!name.trim() && playMode !== 'mayhem') || (playMode === 'join' && !roomCode.trim()) || connecting}
+        >
           {connecting ? 'Bağlanılıyor...' : 'Başla'}
         </button>
 
         {error && <p className="hint error">{error}</p>}
       </form>
     </main>
+  )
+}
+
+/** Oda kuran oyuncuya oda kodunu ve paylaşılabilir linki gösterir. */
+function RoomBadge({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false)
+  const link = `${window.location.origin}${window.location.pathname}?room=${code}`
+  const copy = () => {
+    void navigator.clipboard?.writeText(link).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    })
+  }
+  return (
+    <div className="room-badge">
+      Oda: <strong>{code}</strong>
+      <button type="button" onClick={copy} onPointerDown={(e) => e.stopPropagation()}>
+        {copied ? 'Kopyalandı' : 'Linki kopyala'}
+      </button>
+    </div>
   )
 }

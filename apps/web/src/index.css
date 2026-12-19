@@ -100,3 +100,33 @@ input.url {
   opacity: 0.4;
   cursor: default;
 }
+
+.room-badge {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: #ccc;
+  background: rgba(20, 20, 24, 0.8);
+  border: 1px solid #444;
+  border-radius: 8px;
+}
+
+.room-badge strong {
+  letter-spacing: 2px;
+  color: #fff;
+}
+
+.room-badge button {
+  padding: 3px 10px;
+  font-size: 12px;
+  color: #ccc;
+  background: transparent;
+  border: 1px solid #555;
+  border-radius: 6px;
+  cursor: pointer;
+}

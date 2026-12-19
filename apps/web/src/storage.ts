@@ -42,7 +42,7 @@ export function saveShotMode(mode: ShotMode) {
 export function loadPlayMode(): PlayMode {
   try {
     const saved = localStorage.getItem(PLAY_MODE_KEY)
-    return saved === 'online' || saved === 'mayhem' ? saved : 'solo'
+    return saved === 'online' || saved === 'mayhem' || saved === 'host' || saved === 'join' ? saved : 'solo'
   } catch {
     return 'solo'
   }

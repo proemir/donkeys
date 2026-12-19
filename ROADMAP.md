@@ -32,6 +32,8 @@ Yapılacaklar:
 - [ ] Deploy'u otomatikleştir (main'e push'ta CI): `npm run build`, `npm run lint`, `npm run typecheck`.
 - [ ] Gerçek cihazda iki ayrı bağlantıdan oyna ve notları buraya yaz.
 
+Sunucusuz seçenek (uygulandı): menüden **Oda kur** ile oyun sunucusu (`GameServer`) host'un tarayıcı sekmesinde çalışır, diğerleri oda kodu ya da `?room=KOD` linkiyle WebRTC (PeerJS) üzerinden bağlanır. Taşıma katmanı `GameServer` + `ServerTransport` (packages/shared) ve istemcide `GameConnector` (apps/web/src/net) ile soyutlandı: Socket.IO sunucusu ve WebRTC aynı oyun mantığını kullanır. Bilinen sınırlar: host sekmesi kapanırsa oda biter, katı NAT'larda doğrudan bağlantı kurulamayabilir (TURN gerekir), eşleştirme PeerJS'in ücretsiz genel sunucusuna bağlı.
+
 Bitti sayılması için: herkese açık bir linkten iki kişi aynı maçta oynayabiliyor.
 
 ## 2. Çevrimiçi oyun kalitesi
