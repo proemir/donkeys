@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import {
+  GROUND_HEIGHT,
+  GROUND_Y,
   PLAYER_RADIUS,
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -36,7 +38,7 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
 
     const onKeyDown = (e: KeyboardEvent) => {
       keys.add(e.code)
-      if (e.code.startsWith('Arrow')) e.preventDefault()
+      if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
     }
     const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code)
     const onBlur = () => keys.clear()
@@ -73,7 +75,7 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
         client.send({
           type: 'input',
           dx: axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']),
-          dy: axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']),
+          jump: ['KeyW', 'ArrowUp', 'Space'].some((k) => keys.has(k)),
           aim: Math.atan2(mouse.y - me.y, mouse.x - me.x),
         })
       }
@@ -87,6 +89,13 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
 
       ctx.fillStyle = '#181818'
       ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
+
+      // zemin
+      ctx.fillStyle = '#6b4423'
+      ctx.fillRect(0, GROUND_Y, WORLD_WIDTH, GROUND_HEIGHT)
+      ctx.fillStyle = '#85572c'
+      ctx.fillRect(0, GROUND_Y, WORLD_WIDTH, 6)
+
       ctx.strokeStyle = '#333'
       ctx.lineWidth = 2
       ctx.strokeRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
@@ -103,7 +112,7 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
         // karakter (top)
         ctx.beginPath()
         ctx.arc(p.x, p.y, PLAYER_RADIUS, 0, Math.PI * 2)
-        ctx.fillStyle = p.id === playerId ? '#e8b04a' : '#6aa3d8'
+        ctx.fillStyle = '#fff'
         ctx.fill()
 
         // isim

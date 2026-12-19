@@ -16,8 +16,8 @@ export interface WorldState {
 /** İstemcinin sunucuya gönderdiği mesajlar (niyetler). */
 export type ClientMessage =
   | { type: 'join'; name: string }
-  /** dx, dy: hareket yönü (-1..1), aim: nişan açısı. */
-  | { type: 'input'; dx: number; dy: number; aim: number }
+  /** dx: yatay hareket (-1..1), jump: zıplama tuşu basılı mı, aim: nişan açısı. */
+  | { type: 'input'; dx: number; jump: boolean; aim: number }
 
 /** Sunucunun istemciye gönderdiği mesajlar. */
 export type ServerMessage =
