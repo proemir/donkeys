@@ -9,6 +9,8 @@ export const GRAVITY = 1800
 export const JUMP_SPEED = 450
 /** Tuş erken bırakılınca yükseliş bu hıza kesilir: kısa basış = alçak zıplama */
 export const JUMP_MIN_SPEED = 200
+/** Havada (zıplama hakkı yokken) basılan zıplama tuşu bu kadar saniye hatırlanır, yere değince zıplar */
+export const JUMP_BUFFER_TIME = 0.12
 /** Havadayken yapılabilen ek zıplama sayısı (1 = çift zıplama) */
 export const MAX_AIR_JUMPS = 1
 /** Mermi yere çarpınca açılan çukurun yarıçapı */

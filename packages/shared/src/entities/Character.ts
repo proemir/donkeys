@@ -1,5 +1,6 @@
 import {
   GRAVITY,
+  JUMP_BUFFER_TIME,
   JUMP_MIN_SPEED,
   JUMP_SPEED,
   LEAP_GROUND_FRICTION,
@@ -43,6 +44,8 @@ export class Character {
   /** Zıplama tuşuna yeni basıldı, bir sonraki tick'te işlenecek. */
   private jumpQueued = false
   private airJumpsLeft = MAX_AIR_JUMPS
+  /** Havada basılıp henüz kullanılamayan zıplamanın kalan hatırlanma süresi (saniye). */
+  private jumpBuffer = 0
 
   constructor(id: PlayerId, name: string, x: number, y: number) {
     this.id = id
@@ -76,6 +79,7 @@ export class Character {
     this.inputDx = 0
     this.inputJump = false
     this.jumpQueued = false
+    this.jumpBuffer = 0
     this.airJumpsLeft = MAX_AIR_JUMPS
   }
 
@@ -93,7 +97,10 @@ export class Character {
    * yerçekimi yine işler, karakter olduğu yerde düşer.
    */
   update(dt: number, terrain: Terrain, canAct = true) {
-    if (!canAct) this.jumpQueued = false
+    if (!canAct) {
+      this.jumpQueued = false
+      this.jumpBuffer = 0
+    }
     const inputDx = canAct ? this.inputDx : 0
     const inputJump = canAct && this.inputJump
     const grounded = this.isGrounded(terrain)
@@ -111,12 +118,19 @@ export class Character {
     if (this.jumpQueued) {
       this.jumpQueued = false
       if (this.isGrounded(terrain)) {
-        this.vy = -JUMP_SPEED
-        this.jumping = true
+        this.startJump()
       } else if (this.airJumpsLeft > 0) {
         this.airJumpsLeft--
-        this.vy = -JUMP_SPEED
-        this.jumping = true
+        this.startJump()
+      } else {
+        // havada ve zıplama hakkı yok: yere değmek üzereyse kaçmasın diye kısa süre hatırla
+        this.jumpBuffer = JUMP_BUFFER_TIME
+      }
+    } else if (this.jumpBuffer > 0) {
+      this.jumpBuffer -= dt
+      if (this.vy >= 0 && this.isGrounded(terrain)) {
+        this.jumpBuffer = 0
+        this.startJump()
       }
     }
     if (this.vy >= 0) this.jumping = false
@@ -126,6 +140,11 @@ export class Character {
     this.vy += GRAVITY * dt
     this.moveY(this.vy * dt, terrain)
     this.onGround = this.isGrounded(terrain)
+  }
+
+  private startJump() {
+    this.vy = -JUMP_SPEED
+    this.jumping = true
   }
 
   /** Uzak zıplama: verilen yöne, güce (0..1) göre fırlar. Mermiden çok daha yavaş. */
