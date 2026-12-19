@@ -29,6 +29,7 @@ export class LocalGameClient implements GameClient {
 
   send(msg: ClientMessage) {
     const replies = this.world.handle(this.playerId, msg)
+    if (msg.type === 'leave') this.playerId = null
     // Ağ gecikmesini taklit et: cevap hep asenkron gelsin.
     setTimeout(() => {
       for (const reply of replies) {

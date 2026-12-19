@@ -54,11 +54,15 @@ export class World {
         this.characterOf(from)?.setInput(msg.dx, msg.jump, msg.aim)
         return []
       }
+      case 'leave': {
+        if (from !== null) this.characters.delete(from)
+        return []
+      }
       case 'fire': {
         const character = this.characterOf(from)
         if (!character || !Number.isFinite(msg.aim)) return []
         this.projectiles.push(
-          character.shoot(msg.aim, msg.charge, `b${this.nextProjectileId++}`),
+          character.shoot(msg.aim, msg.power, `b${this.nextProjectileId++}`),
         )
         return []
       }

@@ -41,8 +41,10 @@ export type ClientMessage =
   | { type: 'join'; name: string }
   /** dx: yatay hareket (-1..1), jump: zıplama tuşu basılı mı, aim: nişan açısı. */
   | { type: 'input'; dx: number; jump: boolean; aim: number }
-  /** Ateş: aim = nişan açısı, charge = tıkı basılı tutma süresi (saniye). */
-  | { type: 'fire'; aim: number; charge: number }
+  /** Ateş: aim = nişan açısı, power = atış gücü (0..1). Gücün nasıl belirlendiği istemcinin işi. */
+  | { type: 'fire'; aim: number; power: number }
+  /** Oyundan ayrıl: karakter dünyadan kaldırılır. */
+  | { type: 'leave' }
 
 /** Sunucunun istemciye gönderdiği mesajlar. */
 export type ServerMessage =

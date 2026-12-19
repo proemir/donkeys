@@ -9,7 +9,7 @@ import {
 } from '../constants.ts'
 import type { Player, PlayerId } from '../protocol.ts'
 import type { Terrain } from '../terrain.ts'
-import { chargeToSpeed } from '../weapon.ts'
+import { powerToSpeed } from '../weapon.ts'
 import { Projectile } from './Projectile.ts'
 
 /** Çarpışma testinde topun çevresinde denenen noktalar. */
@@ -55,12 +55,12 @@ export class Character {
     this.moveY(this.vy * dt, terrain)
   }
 
-  /** Namlu ucundan, verilen açıyla ve şarj süresine göre bir mermi üretir. */
-  shoot(aim: number, chargeSeconds: number, projectileId: string): Projectile {
+  /** Namlu ucundan, verilen açıyla ve güçle (0..1) bir mermi üretir. */
+  shoot(aim: number, power: number, projectileId: string): Projectile {
     this.aim = aim
     const cos = Math.cos(aim)
     const sin = Math.sin(aim)
-    const speed = chargeToSpeed(chargeSeconds)
+    const speed = powerToSpeed(power)
     return new Projectile(
       projectileId,
       this.id,

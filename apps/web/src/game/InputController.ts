@@ -1,4 +1,5 @@
 import { WORLD_HEIGHT, WORLD_WIDTH } from '@donkeys/shared'
+import type { ShotMode } from './ShotMode.ts'
 import type { View } from './View.ts'
 
 const LEFT = ['KeyA', 'ArrowLeft']
@@ -16,13 +17,23 @@ export class InputController {
 
   private readonly canvas: HTMLCanvasElement
   private readonly view: View
-  private readonly onRelease: (chargeSeconds: number) => void
+  private readonly mode: ShotMode
+  private readonly onFire: (heldSeconds: number) => void
 
-  /** `onRelease`: sol tık bırakılınca basılı tutma süresiyle (saniye) çağrılır. */
-  constructor(canvas: HTMLCanvasElement, view: View, onRelease: (chargeSeconds: number) => void) {
+  /**
+   * `onFire`: atış anında çağrılır, parametre sol tıkın kaç saniye basılı tutulduğu.
+   * charge modunda tık bırakılınca, distance modunda tık anında (0 saniye) tetiklenir.
+   */
+  constructor(
+    canvas: HTMLCanvasElement,
+    view: View,
+    mode: ShotMode,
+    onFire: (heldSeconds: number) => void,
+  ) {
     this.canvas = canvas
     this.view = view
-    this.onRelease = onRelease
+    this.mode = mode
+    this.onFire = onFire
   }
 
   /** -1 (sol), 0, 1 (sağ) */
@@ -34,7 +45,7 @@ export class InputController {
     return JUMP.some((k) => this.keys.has(k))
   }
 
-  /** Atış şarjı başladıysa kaç saniyedir basılı, değilse null. */
+  /** Şarj modunda tık basılıysa kaç saniyedir basılı, değilse null. */
   get chargeSeconds(): number | null {
     return this.chargeStart === null ? null : (performance.now() - this.chargeStart) / 1000
   }
@@ -72,14 +83,16 @@ export class InputController {
   }
 
   private onPointerDown = (e: PointerEvent) => {
-    if (e.button === 0) this.chargeStart = performance.now()
+    if (e.button !== 0) return
+    if (this.mode === 'distance') this.onFire(0)
+    else this.chargeStart = performance.now()
   }
 
   private onPointerUp = (e: PointerEvent) => {
     if (e.button !== 0 || this.chargeStart === null) return
-    const charge = (performance.now() - this.chargeStart) / 1000
+    const held = (performance.now() - this.chargeStart) / 1000
     this.chargeStart = null
-    this.onRelease(charge)
+    this.onFire(held)
   }
 
   private onPointerMove = (e: PointerEvent) => {

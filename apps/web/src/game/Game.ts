@@ -2,12 +2,14 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
   chargeRatio,
+  distanceToPower,
   type MapInfo,
   type PlayerId,
   type WorldState,
 } from '@donkeys/shared'
 import type { GameClient } from '../net/GameClient.ts'
 import { InputController } from './InputController.ts'
+import type { ShotMode } from './ShotMode.ts'
 import { View } from './View.ts'
 import { CharacterRenderer } from './render/CharacterRenderer.ts'
 import { ChargeBar } from './render/ChargeBar.ts'
@@ -32,6 +34,7 @@ export class Game {
 
   private readonly client: GameClient
   private readonly playerId: PlayerId
+  private readonly shotMode: ShotMode
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -39,14 +42,16 @@ export class Game {
     playerId: PlayerId,
     initialState: WorldState,
     initialMap: MapInfo,
+    shotMode: ShotMode,
   ) {
     this.client = client
     this.playerId = playerId
+    this.shotMode = shotMode
     this.state = initialState
     this.ctx = canvas.getContext('2d')!
     this.view = new View(canvas)
-    this.input = new InputController(canvas, this.view, (charge) =>
-      client.send({ type: 'fire', aim: this.aim(), charge }),
+    this.input = new InputController(canvas, this.view, shotMode, (held) =>
+      client.send({ type: 'fire', aim: this.aim(), power: this.power(held) }),
     )
     this.terrain = new TerrainRenderer(initialMap)
   }
@@ -74,6 +79,19 @@ export class Game {
   private aim(): number {
     const me = this.me()
     return me ? Math.atan2(this.input.mouse.y - me.y, this.input.mouse.x - me.x) : 0
+  }
+
+  /** Mouse'un karakterden uzaklığı (dünya pikseli). */
+  private mouseDistance(): number {
+    const me = this.me()
+    return me ? Math.hypot(this.input.mouse.x - me.x, this.input.mouse.y - me.y) : 0
+  }
+
+  /** Atış gücü (0..1): moda göre basılı tutma süresinden ya da mouse mesafesinden. */
+  private power(heldSeconds: number): number {
+    return this.shotMode === 'distance'
+      ? distanceToPower(this.mouseDistance())
+      : chargeRatio(heldSeconds)
   }
 
   private frame = () => {
@@ -108,8 +126,20 @@ export class Game {
     const charge = this.input.chargeSeconds
     for (const p of this.state.players) {
       this.characters.draw(ctx, p)
-      // şarj göstergesi sadece kendi karakterinde
-      if (p.id === this.playerId && charge !== null) this.chargeBar.draw(ctx, p, chargeRatio(charge))
+      if (p.id !== this.playerId) continue
+      // güç göstergesi sadece kendi karakterinde: şarj modunda tık basılıyken,
+      // mesafe modunda hep (mouse'u yaklaştırıp uzaklaştırdıkça değişir)
+      if (this.shotMode === 'distance') this.chargeBar.draw(ctx, p, this.power(0))
+      else if (charge !== null) this.chargeBar.draw(ctx, p, chargeRatio(charge))
     }
+
+    ctx.fillStyle = '#666'
+    ctx.font = '11px system-ui, sans-serif'
+    ctx.textAlign = 'left'
+    ctx.fillText(
+      `Atış: ${this.shotMode === 'distance' ? 'mesafe' : 'basılı tut'}  ·  Esc: menü`,
+      10,
+      18,
+    )
   }
 }

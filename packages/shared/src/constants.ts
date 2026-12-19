@@ -24,5 +24,7 @@ export const PROJECTILE_MIN_SPEED = 400
 export const PROJECTILE_MAX_SPEED = 1500
 /** Bu kadar saniye basılı tutunca şarj tamamlanır */
 export const MAX_CHARGE_TIME = 1.2
+/** Mesafe modunda: mouse karakterden bu kadar (dünya pikseli) uzaktaysa tam güç */
+export const DISTANCE_FULL_POWER = 400
 /** Sunucu/simülasyon tick hızı */
 export const TICK_RATE = 60
