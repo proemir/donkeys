@@ -128,6 +128,14 @@ export class World {
         character.leap(msg.aim, msg.power)
         return []
       }
+      case 'endTurn': {
+        // sadece sırası gelen, atışını yapmış oyuncu: kalan süreyi beklemeden sırayı bitirir
+        const character = this.characterOf(from)
+        if (character && this.phase === 'active' && this.canAct(character) && this.shotUsed) {
+          this.endTurn()
+        }
+        return []
+      }
       case 'fire': {
         const character = this.characterOf(from)
         if (!character || !this.canAct(character) || !Number.isFinite(msg.aim)) return []

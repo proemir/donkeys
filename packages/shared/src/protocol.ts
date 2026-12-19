@@ -72,6 +72,8 @@ export type ClientMessage =
   | { type: 'fire'; aim: number; power: number }
   /** Uzak zıplama (skill): aim yönüne power (0..1) gücüyle fırlar. Turda 2 hak, yerdeyken kullanılır. */
   | { type: 'leap'; aim: number; power: number }
+  /** Sırayı erken bitir. Sadece sıradaki oyuncu ve atışını yaptıktan sonra geçerli. */
+  | { type: 'endTurn' }
   /** Oyundan ayrıl: karakter dünyadan kaldırılır. */
   | { type: 'leave' }
 

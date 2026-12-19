@@ -67,6 +67,13 @@ export class Game {
     this.input.onKeyPress = (code) => {
       if (code === 'Digit1' || code === 'Numpad1') this.skill = 'weapon'
       if (code === 'Digit2' || code === 'Numpad2') this.skill = 'leap'
+      if (code === 'Enter' || code === 'NumpadEnter') {
+        // atışını yaptıysan kalan süreyi beklemeden sırayı bitir (sunucu da doğrular)
+        const { turn } = this.state
+        if (turn.phase === 'active' && turn.currentId === this.playerId && turn.shotUsed) {
+          this.client.send({ type: 'endTurn' })
+        }
+      }
     }
     this.terrain = new TerrainRenderer(initialMap)
   }
@@ -156,6 +163,7 @@ export class Game {
             : `Sıra: ${nameOf(turn.currentId)} · ${seconds}`
         color = turn.currentId === this.playerId ? '#a77bf3' : '#ddd'
         if (seconds <= 5) color = '#e5736a'
+        if (turn.currentId === this.playerId && turn.shotUsed) text += '  ·  Enter: sırayı bitir'
         break
       case 'resolving':
         text = `Sıra: ${nameOf(turn.currentId)}`
