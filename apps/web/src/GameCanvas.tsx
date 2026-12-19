@@ -1,0 +1,131 @@
+import { useEffect, useRef } from 'react'
+import {
+  PLAYER_RADIUS,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+  type PlayerId,
+  type WorldState,
+} from '@donkeys/shared'
+import type { GameClient } from './net/GameClient.ts'
+
+interface Props {
+  client: GameClient
+  playerId: PlayerId
+  initialState: WorldState
+}
+
+const GUN_LENGTH = 36
+const GUN_WIDTH = 10
+
+export default function GameCanvas({ client, playerId, initialState }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current!
+    const ctx = canvas.getContext('2d')!
+
+    let state = initialState
+    const keys = new Set<string>()
+    const mouse = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 } // dünya koordinatı
+    // Ekran (CSS px) -> dünya dönüşümü
+    const view = { scale: 1, offsetX: 0, offsetY: 0 }
+
+    const offMessage = client.onMessage((msg) => {
+      if (msg.type === 'state') state = msg.state
+    })
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      keys.add(e.code)
+      if (e.code.startsWith('Arrow')) e.preventDefault()
+    }
+    const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code)
+    const onBlur = () => keys.clear()
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect()
+      mouse.x = (e.clientX - rect.left - view.offsetX) / view.scale
+      mouse.y = (e.clientY - rect.top - view.offsetY) / view.scale
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    canvas.addEventListener('pointermove', onPointerMove)
+
+    const axis = (neg: string[], pos: string[]) =>
+      (pos.some((k) => keys.has(k)) ? 1 : 0) - (neg.some((k) => keys.has(k)) ? 1 : 0)
+
+    let raf = 0
+    const frame = () => {
+      // Canvas'ı pencereye uydur (retina için dpr ile)
+      const dpr = window.devicePixelRatio || 1
+      const cssW = canvas.clientWidth
+      const cssH = canvas.clientHeight
+      if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+        canvas.width = Math.round(cssW * dpr)
+        canvas.height = Math.round(cssH * dpr)
+      }
+      view.scale = Math.min(cssW / WORLD_WIDTH, cssH / WORLD_HEIGHT)
+      view.offsetX = (cssW - WORLD_WIDTH * view.scale) / 2
+      view.offsetY = (cssH - WORLD_HEIGHT * view.scale) / 2
+
+      // Girdiyi sunucuya gönder
+      const me = state.players.find((p) => p.id === playerId)
+      if (me) {
+        client.send({
+          type: 'input',
+          dx: axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']),
+          dy: axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']),
+          aim: Math.atan2(mouse.y - me.y, mouse.x - me.x),
+        })
+      }
+
+      // Çiz
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.fillStyle = '#0b0b0b'
+      ctx.fillRect(0, 0, cssW, cssH)
+      ctx.translate(view.offsetX, view.offsetY)
+      ctx.scale(view.scale, view.scale)
+
+      ctx.fillStyle = '#181818'
+      ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
+      ctx.strokeStyle = '#333'
+      ctx.lineWidth = 2
+      ctx.strokeRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
+
+      for (const p of state.players) {
+        // silah (dikdörtgen), karakterin kenarından başlar
+        ctx.save()
+        ctx.translate(p.x, p.y)
+        ctx.rotate(p.aim)
+        ctx.fillStyle = '#bbb'
+        ctx.fillRect(PLAYER_RADIUS - 4, -GUN_WIDTH / 2, GUN_LENGTH, GUN_WIDTH)
+        ctx.restore()
+
+        // karakter (top)
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, PLAYER_RADIUS, 0, Math.PI * 2)
+        ctx.fillStyle = p.id === playerId ? '#e8b04a' : '#6aa3d8'
+        ctx.fill()
+
+        // isim
+        ctx.fillStyle = '#ddd'
+        ctx.font = '14px system-ui, sans-serif'
+        ctx.textAlign = 'center'
+        ctx.fillText(p.name, p.x, p.y - PLAYER_RADIUS - 8)
+      }
+
+      raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+
+    return () => {
+      cancelAnimationFrame(raf)
+      offMessage()
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+      canvas.removeEventListener('pointermove', onPointerMove)
+    }
+  }, [client, playerId, initialState])
+
+  return <canvas ref={canvasRef} className="game" />
+}

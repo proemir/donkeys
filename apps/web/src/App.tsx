@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react'
+import type { PlayerId, WorldState } from '@donkeys/shared'
+import GameCanvas from './GameCanvas.tsx'
 import type { GameClient } from './net/GameClient.ts'
 import { LocalGameClient } from './net/LocalGameClient.ts'
+
+interface Session {
+  playerId: PlayerId
+  state: WorldState
+}
 
 export default function App() {
   const [client] = useState<GameClient>(() => new LocalGameClient())
   const [name, setName] = useState('')
-  const [joinedAs, setJoinedAs] = useState<string | null>(null)
+  const [session, setSession] = useState<Session | null>(null)
 
   useEffect(() => {
     void client.connect()
     const off = client.onMessage((msg) => {
-      if (msg.type === 'joined') {
-        const me = msg.state.players.find((p) => p.id === msg.playerId)
-        setJoinedAs(me?.name ?? null)
-      }
+      if (msg.type === 'joined') setSession({ playerId: msg.playerId, state: msg.state })
     })
     return () => {
       off()
@@ -21,8 +25,8 @@ export default function App() {
     }
   }, [client])
 
-  if (joinedAs) {
-    return <main className="screen">Hoş geldin, {joinedAs}</main>
+  if (session) {
+    return <GameCanvas client={client} playerId={session.playerId} initialState={session.state} />
   }
 
   return (

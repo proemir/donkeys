@@ -32,3 +32,10 @@ input {
 input:focus {
   border-color: #888;
 }
+
+.game {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  cursor: crosshair;
+}
