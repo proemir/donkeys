@@ -55,7 +55,9 @@ export const DIGS_PER_TURN = 10
 /** Bir kazma darbesinin açtığı dairenin yarıçapı (patlamadan küçük, karakter içinden geçecek genişlikte) */
 export const DIG_RADIUS = 12
 /** Darbenin merkezi: karakter merkezinden nişan yönünde bu kadar uzakta */
-export const DIG_DISTANCE = 16
+export const DIG_DISTANCE = 10
+/** Bir darbenin kullanılması için deliğin içinde en az bu kadar dolu piksel olmalı (yoksa boşa gider, hak harcanmaz) */
+export const DIG_MIN_SOLID = 12
 /** Basılı tutarken iki darbe arası minimum süre, saniye */
 export const DIG_INTERVAL = 0.12
 /** Karakterler arası sürtünme katsayısı (Coulomb): temas yüzeyi boyunca kayma ne kadar yavaşlar */

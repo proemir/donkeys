@@ -8,6 +8,7 @@ import {
   CRATER_RADIUS,
   DIG_DISTANCE,
   DIG_INTERVAL,
+  DIG_MIN_SOLID,
   DIG_RADIUS,
   DIGS_PER_TURN,
   LEAPS_PER_TURN,
@@ -146,17 +147,19 @@ export class World {
         if (!character || !this.canAct(character) || !Number.isFinite(msg.aim)) return []
         if (!character.isGrounded(this.terrain)) return [] // havadayken skill kullanılamaz
         if (this.digCooldown > 0) return [] // basılı tutarken hız sınırı
-        if (this.phase === 'active') {
-          if (this.digsLeft <= 0) return []
-          this.digsLeft--
-        }
-        this.digCooldown = DIG_INTERVAL
         character.aim = msg.aim
         const hole = {
           x: Math.round(character.x + Math.cos(msg.aim) * DIG_DISTANCE),
           y: Math.round(character.y + Math.sin(msg.aim) * DIG_DISTANCE),
           r: DIG_RADIUS,
         }
+        // kazılacak toprak yoksa (boşluğa tıklandı) hak da bekleme de harcanmaz
+        if (this.terrain.countSolid(hole.x, hole.y, hole.r) < DIG_MIN_SOLID) return []
+        if (this.phase === 'active') {
+          if (this.digsLeft <= 0) return []
+          this.digsLeft--
+        }
+        this.digCooldown = DIG_INTERVAL
         this.terrain.carve(hole.x, hole.y, hole.r)
         this.craters.push(hole)
         // delik herkese gitmeli, handle() sadece göndericiye cevap verir: sonraki tick'te yayınlanır

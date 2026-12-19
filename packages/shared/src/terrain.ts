@@ -36,6 +36,20 @@ export class Terrain {
     return this.cells[yi * WORLD_WIDTH + xi] === 1
   }
 
+  /** Dairenin içinde kaç dolu piksel var (kazmanın boşa gidip gitmeyeceğini anlamak için). */
+  countSolid(cx: number, cy: number, r: number): number {
+    const r2 = r * r
+    let count = 0
+    for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(WORLD_HEIGHT - 1, Math.ceil(cy + r)); y++) {
+      for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(WORLD_WIDTH - 1, Math.ceil(cx + r)); x++) {
+        const dx = x + 0.5 - cx
+        const dy = y + 0.5 - cy
+        if (dx * dx + dy * dy <= r2 && this.cells[y * WORLD_WIDTH + x] === 1) count++
+      }
+    }
+    return count
+  }
+
   /** x sütununda yukarıdan aşağı ilk dolu pikselin y'si (karakteri yerleştirmek için). */
   surfaceY(x: number): number {
     for (let y = 0; y < WORLD_HEIGHT; y++) {
