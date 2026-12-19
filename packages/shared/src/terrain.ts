@@ -1,16 +1,20 @@
-import { BEDROCK_Y, GROUND_Y, WORLD_HEIGHT, WORLD_WIDTH } from './constants.ts'
+import { BEDROCK_Y, WORLD_HEIGHT, WORLD_WIDTH } from './constants.ts'
+import { generateHeights } from './mapgen.ts'
 
 /**
  * Piksel maskesi: dünyanın her pikseli ya dolu (toprak) ya boş.
- * Başlangıçta düz bir zemin var, `carve` ile daire şeklinde oyulur.
- * Sunucu ve istemci aynı kodu kullanır; istemci sunucudaki `crater`
+ * Başlangıç şekli seed'den üretilen dağlık bir yüzeydir, sonra `carve` ile
+ * daire şeklinde oyulur. Sunucu ve istemci aynı seed'i ve aynı `crater`
  * olaylarını sırayla uygulayarak aynı haritayı elde eder.
  */
 export class Terrain {
   private cells = new Uint8Array(WORLD_WIDTH * WORLD_HEIGHT)
 
-  constructor() {
-    this.cells.fill(1, GROUND_Y * WORLD_WIDTH)
+  constructor(seed: number) {
+    const heights = generateHeights(seed)
+    for (let x = 0; x < WORLD_WIDTH; x++) {
+      for (let y = heights[x]; y < WORLD_HEIGHT; y++) this.cells[y * WORLD_WIDTH + x] = 1
+    }
   }
 
   isSolid(x: number, y: number): boolean {
@@ -19,6 +23,14 @@ export class Terrain {
     if (yi >= WORLD_HEIGHT) return true // dünyanın altı hep dolu
     if (xi < 0 || xi >= WORLD_WIDTH || yi < 0) return false
     return this.cells[yi * WORLD_WIDTH + xi] === 1
+  }
+
+  /** x sütununda yukarıdan aşağı ilk dolu pikselin y'si (karakteri yerleştirmek için). */
+  surfaceY(x: number): number {
+    for (let y = 0; y < WORLD_HEIGHT; y++) {
+      if (this.isSolid(x, y)) return y
+    }
+    return WORLD_HEIGHT
   }
 
   /** (cx, cy) merkezli r yarıçaplı daireyi boşaltır. Kırılmaz katmana dokunmaz. */

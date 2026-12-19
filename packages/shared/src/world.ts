@@ -1,4 +1,4 @@
-import { CRATER_RADIUS, GROUND_Y, PLAYER_RADIUS, WORLD_WIDTH } from './constants.ts'
+import { CRATER_RADIUS, PLAYER_RADIUS, WORLD_WIDTH } from './constants.ts'
 import { Character } from './entities/Character.ts'
 import type { Projectile } from './entities/Projectile.ts'
 import type { ClientMessage, Crater, PlayerId, ServerMessage, WorldState } from './protocol.ts'
@@ -13,10 +13,17 @@ import { Terrain } from './terrain.ts'
 export class World {
   private characters = new Map<PlayerId, Character>()
   private projectiles: Projectile[] = []
-  private terrain = new Terrain()
+  private readonly seed: number
+  private terrain: Terrain
   private craters: Crater[] = []
   private nextId = 1
   private nextProjectileId = 1
+
+  /** `seed`: haritanın şeklini belirler. Verilmezse her dünya rastgele bir harita alır. */
+  constructor(seed = Math.floor(Math.random() * 2 ** 32)) {
+    this.seed = seed
+    this.terrain = new Terrain(seed)
+  }
 
   state(): WorldState {
     return {
@@ -31,12 +38,16 @@ export class World {
       case 'join': {
         const id = String(this.nextId++)
         const name = msg.name.trim().slice(0, 16)
-        this.characters.set(
-          id,
-          new Character(id, name, WORLD_WIDTH / 2, GROUND_Y - PLAYER_RADIUS - 1),
-        )
+        const x = WORLD_WIDTH / 2
+        const y = this.terrain.surfaceY(x) - PLAYER_RADIUS - 1
+        this.characters.set(id, new Character(id, name, x, y))
         return [
-          { type: 'joined', playerId: id, state: this.state(), craters: [...this.craters] },
+          {
+            type: 'joined',
+            playerId: id,
+            state: this.state(),
+            map: { seed: this.seed, craters: [...this.craters] },
+          },
         ]
       }
       case 'input': {

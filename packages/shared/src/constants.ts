@@ -7,10 +7,6 @@ export const PLAYER_SPEED = 200
 export const GRAVITY = 1800
 /** Zıplama anındaki yukarı hız, piksel / saniye */
 export const JUMP_SPEED = 520
-/** Zemin kalınlığı (dünyanın altından yukarı doğru) */
-export const GROUND_HEIGHT = 100
-/** Zeminin başladığı y (başlangıçta düz) */
-export const GROUND_Y = WORLD_HEIGHT - GROUND_HEIGHT
 /** En alttaki kırılmaz katman, oyuncular dünyadan düşmesin diye */
 export const BEDROCK_HEIGHT = 12
 export const BEDROCK_Y = WORLD_HEIGHT - BEDROCK_HEIGHT

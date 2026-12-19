@@ -1,4 +1,4 @@
-import { BEDROCK_Y, Terrain, WORLD_HEIGHT, WORLD_WIDTH, type Crater } from '@donkeys/shared'
+import { BEDROCK_Y, Terrain, WORLD_HEIGHT, WORLD_WIDTH, type Crater, type MapInfo } from '@donkeys/shared'
 
 const BODY = [88, 88, 92]
 const SURFACE = [124, 124, 130] // yüzeye yakın açık şerit
@@ -10,15 +10,16 @@ const BEDROCK = [52, 52, 56]
  * açılınca sadece etkilenen bölge yeniden boyanır.
  */
 export class TerrainRenderer {
-  private terrain = new Terrain()
+  private terrain: Terrain
   private canvas = document.createElement('canvas')
   private ctx: CanvasRenderingContext2D
 
-  constructor(craters: Crater[]) {
+  constructor(map: MapInfo) {
+    this.terrain = new Terrain(map.seed)
     this.canvas.width = WORLD_WIDTH
     this.canvas.height = WORLD_HEIGHT
     this.ctx = this.canvas.getContext('2d')!
-    for (const c of craters) this.terrain.carve(c.x, c.y, c.r)
+    for (const c of map.craters) this.terrain.carve(c.x, c.y, c.r)
     this.paint(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
   }
 

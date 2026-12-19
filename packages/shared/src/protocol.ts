@@ -25,6 +25,12 @@ export interface Crater {
   r: number
 }
 
+/** Haritayı yeniden kurmak için: seed'den başlangıç şekli, sonra çukurlar sırayla. */
+export interface MapInfo {
+  seed: number
+  craters: Crater[]
+}
+
 export interface WorldState {
   players: Player[]
   projectiles: Projectile[]
@@ -40,7 +46,6 @@ export type ClientMessage =
 
 /** Sunucunun istemciye gönderdiği mesajlar. */
 export type ServerMessage =
-  /** craters: o ana kadar açılmış tüm çukurlar (sırayla uygulanırsa harita oluşur). */
-  | { type: 'joined'; playerId: PlayerId; state: WorldState; craters: Crater[] }
+  | { type: 'joined'; playerId: PlayerId; state: WorldState; map: MapInfo }
   | { type: 'state'; state: WorldState }
   | ({ type: 'crater' } & Crater)

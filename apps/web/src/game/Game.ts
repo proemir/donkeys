@@ -2,7 +2,7 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
   chargeRatio,
-  type Crater,
+  type MapInfo,
   type PlayerId,
   type WorldState,
 } from '@donkeys/shared'
@@ -38,7 +38,7 @@ export class Game {
     client: GameClient,
     playerId: PlayerId,
     initialState: WorldState,
-    initialCraters: Crater[],
+    initialMap: MapInfo,
   ) {
     this.client = client
     this.playerId = playerId
@@ -48,7 +48,7 @@ export class Game {
     this.input = new InputController(canvas, this.view, (charge) =>
       client.send({ type: 'fire', aim: this.aim(), charge }),
     )
-    this.terrain = new TerrainRenderer(initialCraters)
+    this.terrain = new TerrainRenderer(initialMap)
   }
 
   start() {
