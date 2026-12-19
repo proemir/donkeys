@@ -85,3 +85,18 @@ input.url {
 .hint.error {
   color: #e5736a;
 }
+
+.start {
+  padding: 10px 40px;
+  font-size: 16px;
+  color: #fff;
+  background: #a77bf3;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.start:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

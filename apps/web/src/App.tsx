@@ -190,7 +190,10 @@ export default function App() {
         </div>
         <p className="hint">{SHOT_MODES.find((m) => m.id === shotMode)?.hint}</p>
 
-        {connecting && <p className="hint">Bağlanılıyor...</p>}
+        <button className="start" type="submit" disabled={!name.trim() || connecting}>
+          {connecting ? 'Bağlanılıyor...' : 'Başla'}
+        </button>
+
         {error && <p className="hint error">{error}</p>}
       </form>
     </main>
