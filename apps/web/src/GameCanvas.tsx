@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react'
 import {
-  GROUND_HEIGHT,
-  GROUND_Y,
+  BEDROCK_Y,
   PLAYER_RADIUS,
   PROJECTILE_RADIUS,
-  chargeRatio,
+  Terrain,
   WORLD_HEIGHT,
   WORLD_WIDTH,
+  chargeRatio,
+  type Crater,
   type PlayerId,
   type WorldState,
 } from '@donkeys/shared'
@@ -16,12 +17,17 @@ interface Props {
   client: GameClient
   playerId: PlayerId
   initialState: WorldState
+  initialCraters: Crater[]
 }
+
+const DIRT = [107, 68, 35]
+const GRASS = [133, 87, 44] // yüzeye yakın açık şerit
+const BEDROCK = [74, 47, 23]
 
 const GUN_LENGTH = 36
 const GUN_WIDTH = 10
 
-export default function GameCanvas({ client, playerId, initialState }: Props) {
+export default function GameCanvas({ client, playerId, initialState, initialCraters }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -42,8 +48,47 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
       return me ? Math.atan2(mouse.y - me.y, mouse.x - me.x) : 0
     }
 
+    // Zemin: sunucudaki çukurları sırayla uygulayarak kendi maskemizi kuruyoruz,
+    // görüntüsünü ayrı bir (ekran dışı) canvas'ta tutuyoruz.
+    const terrain = new Terrain()
+    const terrainCanvas = document.createElement('canvas')
+    terrainCanvas.width = WORLD_WIDTH
+    terrainCanvas.height = WORLD_HEIGHT
+    const tctx = terrainCanvas.getContext('2d')!
+
+    const paintTerrain = (left: number, top: number, right: number, bottom: number) => {
+      const x0 = Math.max(0, Math.floor(left))
+      const y0 = Math.max(0, Math.floor(top))
+      const x1 = Math.min(WORLD_WIDTH, Math.ceil(right))
+      const y1 = Math.min(WORLD_HEIGHT, Math.ceil(bottom))
+      const w = x1 - x0
+      const h = y1 - y0
+      if (w <= 0 || h <= 0) return
+      const img = tctx.createImageData(w, h)
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          if (!terrain.isSolid(x, y)) continue // boş piksel: saydam kalır
+          const color = y >= BEDROCK_Y ? BEDROCK : !terrain.isSolid(x, y - 4) ? GRASS : DIRT
+          const i = ((y - y0) * w + (x - x0)) * 4
+          img.data[i] = color[0]
+          img.data[i + 1] = color[1]
+          img.data[i + 2] = color[2]
+          img.data[i + 3] = 255
+        }
+      }
+      tctx.putImageData(img, x0, y0)
+    }
+
+    for (const c of initialCraters) terrain.carve(c.x, c.y, c.r)
+    paintTerrain(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
+
     const offMessage = client.onMessage((msg) => {
       if (msg.type === 'state') state = msg.state
+      if (msg.type === 'crater') {
+        terrain.carve(msg.x, msg.y, msg.r)
+        const pad = msg.r + 6 // yüzey şeridi komşu pikselleri de etkiler
+        paintTerrain(msg.x - pad, msg.y - pad, msg.x + pad, msg.y + pad)
+      }
     })
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -113,11 +158,8 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
       ctx.fillStyle = '#181818'
       ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
 
-      // zemin
-      ctx.fillStyle = '#6b4423'
-      ctx.fillRect(0, GROUND_Y, WORLD_WIDTH, GROUND_HEIGHT)
-      ctx.fillStyle = '#85572c'
-      ctx.fillRect(0, GROUND_Y, WORLD_WIDTH, 6)
+      // zemin (parçalanabilir, ekran dışı canvas'tan)
+      ctx.drawImage(terrainCanvas, 0, 0)
 
       ctx.strokeStyle = '#333'
       ctx.lineWidth = 2
@@ -179,7 +221,7 @@ export default function GameCanvas({ client, playerId, initialState }: Props) {
       canvas.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointerup', onPointerUp)
     }
-  }, [client, playerId, initialState])
+  }, [client, playerId, initialState, initialCraters])
 
   return <canvas ref={canvasRef} className="game" />
 }

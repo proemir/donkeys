@@ -18,6 +18,13 @@ export interface Projectile {
   vy: number
 }
 
+/** Zeminde açılmış çukur (daire). Haritayı yeniden kurmak için sırayla uygulanır. */
+export interface Crater {
+  x: number
+  y: number
+  r: number
+}
+
 export interface WorldState {
   players: Player[]
   projectiles: Projectile[]
@@ -33,5 +40,7 @@ export type ClientMessage =
 
 /** Sunucunun istemciye gönderdiği mesajlar. */
 export type ServerMessage =
-  | { type: 'joined'; playerId: PlayerId; state: WorldState }
+  /** craters: o ana kadar açılmış tüm çukurlar (sırayla uygulanırsa harita oluşur). */
+  | { type: 'joined'; playerId: PlayerId; state: WorldState; craters: Crater[] }
   | { type: 'state'; state: WorldState }
+  | ({ type: 'crater' } & Crater)

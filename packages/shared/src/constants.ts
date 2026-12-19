@@ -9,8 +9,15 @@ export const GRAVITY = 1800
 export const JUMP_SPEED = 700
 /** Zemin kalınlığı (dünyanın altından yukarı doğru) */
 export const GROUND_HEIGHT = 100
-/** Karakter merkezinin zeminde durduğu y değeri */
+/** Zeminin başladığı y (başlangıçta düz) */
 export const GROUND_Y = WORLD_HEIGHT - GROUND_HEIGHT
+/** En alttaki kırılmaz katman, oyuncular dünyadan düşmesin diye */
+export const BEDROCK_HEIGHT = 12
+export const BEDROCK_Y = WORLD_HEIGHT - BEDROCK_HEIGHT
+/** Mermi yere çarpınca açılan çukurun yarıçapı */
+export const CRATER_RADIUS = 40
+/** Yürürken tırmanabildiği en fazla yükseklik (1 piksel yatay hareket başına) */
+export const PLAYER_STEP_HEIGHT = 2
 /** Merminin çıktığı nokta: karakter merkezinden namlu ucuna uzaklık */
 export const MUZZLE_DISTANCE = PLAYER_RADIUS + 32
 export const PROJECTILE_RADIUS = 5

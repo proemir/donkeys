@@ -1,4 +1,5 @@
 export * from './constants.ts'
 export * from './protocol.ts'
+export { Terrain } from './terrain.ts'
 export { chargeRatio, chargeToSpeed } from './weapon.ts'
 export { World } from './world.ts'

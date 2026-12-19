@@ -19,9 +19,11 @@ export class LocalGameClient implements GameClient {
     let last = performance.now()
     this.timer = setInterval(() => {
       const now = performance.now()
-      this.world.tick((now - last) / 1000)
+      const events = this.world.tick((now - last) / 1000)
       last = now
-      if (this.playerId) this.emit({ type: 'state', state: this.world.state() })
+      if (!this.playerId) return
+      for (const event of events) this.emit(event)
+      this.emit({ type: 'state', state: this.world.state() })
     }, 1000 / TICK_RATE)
   }
 
