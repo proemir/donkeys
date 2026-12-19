@@ -12,6 +12,8 @@ export const BEDROCK_HEIGHT = 12
 export const BEDROCK_Y = WORLD_HEIGHT - BEDROCK_HEIGHT
 /** Mermi yere çarpınca açılan çukurun yarıçapı */
 export const CRATER_RADIUS = 22
+/** Çukur açılınca ana zeminden kopan ve bu pikselden küçük parçalar yok edilir */
+export const DEBRIS_MAX_SIZE = 400
 /** Yürürken tırmanabildiği en fazla yükseklik (1 piksel yatay hareket başına) */
 export const PLAYER_STEP_HEIGHT = 2
 /** Merminin çıktığı nokta: karakter merkezinden namlu ucuna uzaklık */

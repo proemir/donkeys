@@ -1,5 +1,13 @@
-import { BEDROCK_Y, WORLD_HEIGHT, WORLD_WIDTH } from './constants.ts'
+import { BEDROCK_Y, DEBRIS_MAX_SIZE, WORLD_HEIGHT, WORLD_WIDTH } from './constants.ts'
 import { generateHeights } from './mapgen.ts'
+
+/** Değişen bölgenin sınırları (piksel, x1/y1 dahil değil). Yeniden boyamak için. */
+export interface DirtyRect {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
 
 /**
  * Piksel maskesi: dünyanın her pikseli ya dolu (toprak) ya boş.
@@ -9,6 +17,9 @@ import { generateHeights } from './mapgen.ts'
  */
 export class Terrain {
   private cells = new Uint8Array(WORLD_WIDTH * WORLD_HEIGHT)
+  /** Kopan parça aramasında hangi piksel hangi taramada görüldü (her seferinde sıfırlamamak için). */
+  private mark = new Uint32Array(WORLD_WIDTH * WORLD_HEIGHT)
+  private markCounter = 0
 
   constructor(seed: number) {
     const heights = generateHeights(seed)
@@ -33,8 +44,11 @@ export class Terrain {
     return WORLD_HEIGHT
   }
 
-  /** (cx, cy) merkezli r yarıçaplı daireyi boşaltır. Kırılmaz katmana dokunmaz. */
-  carve(cx: number, cy: number, r: number) {
+  /**
+   * (cx, cy) merkezli r yarıçaplı daireyi boşaltır. Kırılmaz katmana dokunmaz.
+   * Ana zeminden kopan küçük parçalar da silinir. Değişen bölgeyi döndürür.
+   */
+  carve(cx: number, cy: number, r: number): DirtyRect {
     const y0 = Math.max(0, Math.floor(cy - r))
     const y1 = Math.min(BEDROCK_Y - 1, Math.ceil(cy + r))
     const x0 = Math.max(0, Math.floor(cx - r))
@@ -45,6 +59,79 @@ export class Terrain {
         const dx = x + 0.5 - cx
         const dy = y + 0.5 - cy
         if (dx * dx + dy * dy <= r2) this.cells[y * WORLD_WIDTH + x] = 0
+      }
+    }
+    const dirty = { x0, y0, x1: x1 + 1, y1: y1 + 1 }
+    this.removeDebris(x0 - 1, y0 - 1, x1 + 1, y1 + 1, dirty)
+    return dirty
+  }
+
+  /**
+   * Verilen bölgedeki dolu piksellerden, kırılmaz katmana (yani ana zemine)
+   * bağlı olmayan ve DEBRIS_MAX_SIZE'dan küçük bağlı parçaları siler.
+   */
+  private removeDebris(left: number, top: number, right: number, bottom: number, dirty: DirtyRect) {
+    const keep = ++this.markCounter
+    const cells = this.cells
+    const mark = this.mark
+    const W = WORLD_WIDTH
+
+    for (let sy = Math.max(0, top); sy <= Math.min(WORLD_HEIGHT - 1, bottom); sy++) {
+      for (let sx = Math.max(0, left); sx <= Math.min(W - 1, right); sx++) {
+        const start = sy * W + sx
+        if (cells[start] !== 1 || mark[start] === keep) continue
+
+        // Bu pikselden başlayıp bağlı parçayı tara (4 yönlü). Büyükse/yere bağlıysa bırak.
+        const id = ++this.markCounter
+        const list = [start]
+        const stack = [start]
+        mark[start] = id
+        let anchored = false
+        while (stack.length > 0 && !anchored) {
+          const i = stack.pop()!
+          const x = i % W
+          const y = (i - x) / W
+          if (y >= BEDROCK_Y) {
+            anchored = true
+            break
+          }
+          const neighbors = [
+            x > 0 ? i - 1 : -1,
+            x < W - 1 ? i + 1 : -1,
+            y > 0 ? i - W : -1,
+            i + W, // y+1: dünyanın altı hep dolu, aşağıda kontrol edilir
+          ]
+          for (const n of neighbors) {
+            if (n < 0) continue
+            if (n >= cells.length) {
+              anchored = true
+              break
+            }
+            if (cells[n] !== 1 || mark[n] === id) continue
+            if (mark[n] === keep) {
+              anchored = true // zaten "bağlı" bulunmuş bir parçaya değdi
+              break
+            }
+            mark[n] = id
+            list.push(n)
+            stack.push(n)
+          }
+          if (list.length > DEBRIS_MAX_SIZE) anchored = true
+        }
+
+        if (anchored) {
+          for (const i of list) mark[i] = keep
+        } else {
+          for (const i of list) {
+            cells[i] = 0
+            const x = i % W
+            const y = (i - x) / W
+            dirty.x0 = Math.min(dirty.x0, x)
+            dirty.x1 = Math.max(dirty.x1, x + 1)
+            dirty.y0 = Math.min(dirty.y0, y)
+            dirty.y1 = Math.max(dirty.y1, y + 1)
+          }
+        }
       }
     }
   }

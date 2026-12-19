@@ -24,9 +24,9 @@ export class TerrainRenderer {
   }
 
   applyCrater(c: Crater) {
-    this.terrain.carve(c.x, c.y, c.r)
-    const pad = c.r + 6 // yüzey şeridi komşu pikselleri de etkiler
-    this.paint(c.x - pad, c.y - pad, c.x + pad, c.y + pad)
+    const d = this.terrain.carve(c.x, c.y, c.r)
+    const pad = 6 // yüzey şeridi komşu pikselleri de etkiler
+    this.paint(d.x0 - pad, d.y0 - pad, d.x1 + pad, d.y1 + pad)
   }
 
   draw(ctx: CanvasRenderingContext2D) {
