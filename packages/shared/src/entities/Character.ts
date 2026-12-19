@@ -3,7 +3,7 @@ import {
   JUMP_BUFFER_TIME,
   JUMP_MIN_SPEED,
   JUMP_SPEED,
-  LEAP_GROUND_FRICTION,
+  GROUND_FRICTION,
   MAX_AIR_JUMPS,
   MUZZLE_DISTANCE,
   PLAYER_MAX_HP,
@@ -35,6 +35,8 @@ export class Character {
 
   private vx = 0
   private vy = 0
+  /** Son update'teki yürüme hızı (girdiden), çarpışmada göreli hız hesabına katılır. */
+  private walkVx = 0
   /** Normal zıplama yükselişte mi (tuş bırakılınca kısalabilir). Uzak zıplama kısalmaz. */
   private jumping = false
   /** Son tick sonunda yere basıyor muydu (istemciye bildirilir). */
@@ -102,13 +104,14 @@ export class Character {
       this.jumpBuffer = 0
     }
     const inputDx = canAct ? this.inputDx : 0
+    this.walkVx = inputDx * PLAYER_SPEED
     const inputJump = canAct && this.inputJump
     const grounded = this.isGrounded(terrain)
     if (grounded) this.airJumpsLeft = MAX_AIR_JUMPS
 
     // uzak zıplamadan kalan yatay hız: havada sabit, yere değince hızla söner
     if (grounded && this.vy >= 0) {
-      this.vx *= Math.exp(-LEAP_GROUND_FRICTION * dt)
+      this.vx *= Math.exp(-GROUND_FRICTION * dt)
       if (Math.abs(this.vx) < 1) this.vx = 0
     }
     const blocked = this.moveX((inputDx * PLAYER_SPEED + this.vx) * dt, grounded, terrain)
@@ -140,6 +143,29 @@ export class Character {
     this.vy += GRAVITY * dt
     this.moveY(this.vy * dt, terrain)
     this.onGround = this.isGrounded(terrain)
+  }
+
+  /** Çarpışma hesabı için anlık hız: dış hız + yürüme. */
+  get velocity(): { x: number; y: number } {
+    return { x: this.vx + this.walkVx, y: this.vy }
+  }
+
+  /** Hâlâ savrulup kayıyor mu (sıra geçişi bunun durmasını bekler). */
+  get sliding(): boolean {
+    return Math.abs(this.vx) > 5
+  }
+
+  /** Dış hıza ekleme yapar (patlama, karakter çarpışması). */
+  addVelocity(dvx: number, dvy: number) {
+    this.vx += dvx
+    this.vy += dvy
+    if (dvy < 0) this.jumping = false
+  }
+
+  /** Konumu zemine çarpmadan kaydırır (karakterler birbirini iterken). */
+  shift(dx: number, dy: number, terrain: Terrain) {
+    if (dx !== 0) this.moveX(dx, this.isGrounded(terrain), terrain)
+    if (dy !== 0) this.moveY(dy, terrain)
   }
 
   private startJump() {

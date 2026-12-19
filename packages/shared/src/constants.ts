@@ -48,8 +48,8 @@ export const LEAPS_PER_TURN = 2
 /** Güç 0 ile 1'de fırlatma hızı, piksel / saniye. Tam güçte 45° ≈ 270 piksel menzil (v² / yerçekimi) */
 export const LEAP_MIN_SPEED = 100
 export const LEAP_MAX_SPEED = 700
-/** Yerdeyken fırlatma hızının sönme katsayısı (1/saniye): yere inince kayma kısa sürer */
-export const LEAP_GROUND_FRICTION = 10
+/** Yer sürtünmesi: yerdeyken dış hıza (fırlatma, itme, patlama) uygulanan sönme katsayısı (1/saniye) */
+export const GROUND_FRICTION = 10
 /** Kazma (skill): turda bu kadar kazma darbesi. Tık basılı tutuldukça DIG_INTERVAL aralıkla kullanılır. */
 export const DIGS_PER_TURN = 10
 /** Bir kazma darbesinin açtığı dairenin yarıçapı (patlamadan küçük, karakter içinden geçecek genişlikte) */
@@ -58,5 +58,11 @@ export const DIG_RADIUS = 12
 export const DIG_DISTANCE = 16
 /** Basılı tutarken iki darbe arası minimum süre, saniye */
 export const DIG_INTERVAL = 0.12
+/** Karakterler arası sürtünme katsayısı (Coulomb): temas yüzeyi boyunca kayma ne kadar yavaşlar */
+export const CHARACTER_FRICTION = 0.4
+/** Karakter çarpışmasında geri tepme (0 = yapışık, 1 = tam esnek) */
+export const CHARACTER_RESTITUTION = 0.2
+/** Patlamanın merkezde karakterlere verdiği en yüksek hız, piksel / saniye (mesafeyle doğrusal azalır) */
+export const BLAST_KNOCKBACK = 650
 /** Sunucu/simülasyon tick hızı */
 export const TICK_RATE = 60

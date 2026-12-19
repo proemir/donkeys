@@ -1,6 +1,9 @@
 import { BotBrain } from './bot.ts'
 import {
+  BLAST_KNOCKBACK,
   BLAST_MAX_DAMAGE,
+  CHARACTER_FRICTION,
+  CHARACTER_RESTITUTION,
   BLAST_RADIUS,
   CRATER_RADIUS,
   DIG_DISTANCE,
@@ -221,6 +224,8 @@ export class World {
       if (character.y - PLAYER_RADIUS > WORLD_HEIGHT) character.kill()
     }
 
+    this.collideCharacters()
+
     const flying: Projectile[] = []
     for (const projectile of this.projectiles) {
       const status = projectile.step(dt, this.terrain)
@@ -297,7 +302,7 @@ export class World {
           break
         }
         this.resolveIdle += dt
-        const settled = alive.every((c) => c.isGrounded(this.terrain))
+        const settled = alive.every((c) => c.isGrounded(this.terrain) && !c.sliding)
         if ((this.resolveIdle >= TURN_SETTLE_TIME && settled) || this.resolveIdle >= TURN_SETTLE_MAX) {
           if (alive.length <= 1) this.finishRound(alive)
           else this.nextTurn(alive)
@@ -358,7 +363,62 @@ export class World {
       if (!c.alive) continue
       const distance = Math.hypot(c.x - x, c.y - y)
       if (distance > reach) continue
-      c.damage(Math.max(1, Math.round(BLAST_MAX_DAMAGE * (1 - distance / reach))))
+      const falloff = 1 - distance / reach
+      c.damage(Math.max(1, Math.round(BLAST_MAX_DAMAGE * falloff)))
+      // patlama merkezinden uzağa savurur; hafif yukarı eğimli ki yerdekiler de kalksın
+      const ux = c.x - x
+      const uy = c.y - y - 12
+      const len = Math.hypot(ux, uy) || 1
+      c.addVelocity((ux / len) * BLAST_KNOCKBACK * falloff, (uy / len) * BLAST_KNOCKBACK * falloff)
+    }
+  }
+
+  /**
+   * Karakterler birbirinin içine giremez: çakışma kadar ayrılırlar (zemine çarpmadan),
+   * çarpışma hızı itme olarak aktarılır, temas yüzeyinde sürtünme göreli kaymayı yavaşlatır.
+   */
+  private collideCharacters() {
+    const list = [...this.characters.values()].filter((c) => c.alive)
+    const minDist = PLAYER_RADIUS * 2
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i]
+        const b = list[j]
+        const dx = b.x - a.x
+        const dy = b.y - a.y
+        const dist = Math.hypot(dx, dy)
+        if (dist >= minDist) continue
+        // temas normali a'dan b'ye (tam üst üste ise yatay)
+        const nx = dist > 1e-6 ? dx / dist : 1
+        const ny = dist > 1e-6 ? dy / dist : 0
+
+        // hız aktarımı (eşit kütle): yaklaşıyorlarsa normal yönünde, ayrıca teğet yönünde sürtünme
+        const va = a.velocity
+        const vb = b.velocity
+        const rx = va.x - vb.x
+        const ry = va.y - vb.y
+        const vn = rx * nx + ry * ny
+        if (vn > 0) {
+          const jn = ((1 + CHARACTER_RESTITUTION) * vn) / 2
+          const tx = -ny
+          const ty = nx
+          const vt = rx * tx + ry * ty
+          const jt = Math.max(-CHARACTER_FRICTION * jn, Math.min(CHARACTER_FRICTION * jn, vt / 2))
+          a.addVelocity(-jn * nx - jt * tx, -jn * ny - jt * ty)
+          b.addVelocity(jn * nx + jt * tx, jn * ny + jt * ty)
+        }
+
+        // konum düzeltmesi: yarı yarıya ayır, zemin engelliyorsa kalanı serbest olana yükle
+        const overlap = minDist - dist
+        a.shift((-nx * overlap) / 2, (-ny * overlap) / 2, this.terrain)
+        b.shift((nx * overlap) / 2, (ny * overlap) / 2, this.terrain)
+        const left = minDist - Math.hypot(b.x - a.x, b.y - a.y)
+        if (left > 0.5) {
+          a.shift(-nx * left, -ny * left, this.terrain)
+          const left2 = minDist - Math.hypot(b.x - a.x, b.y - a.y)
+          if (left2 > 0.5) b.shift(nx * left2, ny * left2, this.terrain)
+        }
+      }
     }
   }
 
