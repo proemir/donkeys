@@ -6,6 +6,7 @@ import {
   GROUND_FRICTION,
   MAX_AIR_JUMPS,
   MUZZLE_DISTANCE,
+  CLUSTERS_PER_ROUND,
   PLAYER_MAX_HP,
   PLAYER_RADIUS,
   PLAYER_SPEED,
@@ -15,6 +16,7 @@ import {
 import type { Player, PlayerId } from '../protocol.ts'
 import type { Terrain } from '../terrain.ts'
 import { powerToLeapSpeed, powerToSpeed } from '../weapon.ts'
+import type { ProjectileKind } from '../protocol.ts'
 import { Projectile } from './Projectile.ts'
 
 /** Çarpışma testinde topun çevresinde denenen noktalar. */
@@ -34,6 +36,8 @@ export class Character {
   hp = PLAYER_MAX_HP
   /** Kamehameha kullanıldı mı. Round başına bir kez: herkes ölüp yeni harita gelince yenilenir. */
   beamUsed = false
+  /** Bu roundda kalan parçalanan mermi hakkı. */
+  clustersLeft = CLUSTERS_PER_ROUND
 
   private vx = 0
   private vy = 0
@@ -76,6 +80,7 @@ export class Character {
     this.y = y
     this.aim = 0
     this.hp = PLAYER_MAX_HP
+    this.clustersLeft = CLUSTERS_PER_ROUND
     this.beamUsed = false // yeni turda kamehameha hakkı yenilenir
     this.vx = 0
     this.vy = 0
@@ -186,13 +191,13 @@ export class Character {
   }
 
   /** Namlu ucundan, verilen açıyla ve güçle (0..1) bir mermi üretir. */
-  shoot(aim: number, power: number, projectileId: string): Projectile {
+  shoot(aim: number, power: number, projectileId: string, kind: ProjectileKind = 'normal'): Projectile {
     this.aim = aim
-    return this.makeProjectile(aim, power, projectileId)
+    return this.makeProjectile(aim, power, projectileId, kind)
   }
 
   /** `shoot` ile aynı mermiyi üretir ama karakteri değiştirmez (bot simülasyonu için). */
-  makeProjectile(aim: number, power: number, projectileId: string): Projectile {
+  makeProjectile(aim: number, power: number, projectileId: string, kind: ProjectileKind = 'normal'): Projectile {
     const cos = Math.cos(aim)
     const sin = Math.sin(aim)
     const speed = powerToSpeed(power)
@@ -203,6 +208,7 @@ export class Character {
       this.y + sin * MUZZLE_DISTANCE,
       cos * speed,
       sin * speed,
+      kind,
     )
   }
 
@@ -216,6 +222,7 @@ export class Character {
       hp: this.hp,
       grounded: this.onGround,
       beamUsed: this.beamUsed,
+      clustersLeft: this.clustersLeft,
     }
   }
 

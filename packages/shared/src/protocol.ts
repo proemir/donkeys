@@ -13,10 +13,16 @@ export interface Player {
   grounded: boolean
   /** Kamehameha round başına bir kez kullanılır; kullanıldı mı */
   beamUsed: boolean
+  /** Bu roundda kalan parçalanan mermi hakkı */
+  clustersLeft: number
 }
+
+/** normal: silah, cluster: parçalanabilen mermi, piece: parçalanmış küçük mermi */
+export type ProjectileKind = 'normal' | 'cluster' | 'piece'
 
 export interface Projectile {
   id: string
+  kind: ProjectileKind
   owner: PlayerId
   x: number
   y: number
@@ -84,6 +90,10 @@ export type ClientMessage =
   | { type: 'leap'; aim: number; power: number }
   /** Kazma (skill): aim yönünde küçük bir delik açar. Turda 10 hak, yerdeyken, basılı tutulabilir. */
   | { type: 'dig'; aim: number }
+  /** Parçalanan mermi (skill): normal mermi gibi atılır, uçarken `split` ile 5'e bölünür. */
+  | { type: 'cluster'; aim: number; power: number }
+  /** Uçmakta olan parçalanan mermini böler. */
+  | { type: 'split' }
   /** Kamehameha (skill): aim yönünde ışın. Round başına 1 hak, turdaki atışı harcar. */
   | { type: 'beam'; aim: number }
   /** Sırayı erken bitir. Sadece sıradaki oyuncu ve atışını yaptıktan sonra geçerli. */

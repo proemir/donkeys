@@ -1,5 +1,5 @@
-import { GRAVITY, PLAYER_RADIUS, PROJECTILE_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from '../constants.ts'
-import type { PlayerId, Projectile as ProjectileState } from '../protocol.ts'
+import { CLUSTER_PIECE_STRENGTH, GRAVITY, PLAYER_RADIUS, PROJECTILE_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from '../constants.ts'
+import type { PlayerId, Projectile as ProjectileState, ProjectileKind } from '../protocol.ts'
 import type { Terrain } from '../terrain.ts'
 
 /** flying: uçuyor, hit: zemine ya da bir karaktere çarptı, out: dünyanın yanından ya da altından çıktı */
@@ -8,18 +8,37 @@ export type ProjectileStatus = 'flying' | 'hit' | 'out'
 export class Projectile {
   readonly id: string
   readonly owner: PlayerId
+  readonly kind: ProjectileKind
   x: number
   y: number
   private vx: number
   private vy: number
 
-  constructor(id: string, owner: PlayerId, x: number, y: number, vx: number, vy: number) {
+  constructor(
+    id: string,
+    owner: PlayerId,
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    kind: ProjectileKind = 'normal',
+  ) {
+    this.kind = kind
     this.id = id
     this.owner = owner
     this.x = x
     this.y = y
     this.vx = vx
     this.vy = vy
+  }
+
+  /** Hasar, patlama ve çukur boyutu çarpanı: parçalar normal mermiin %30'u. */
+  get strength(): number {
+    return this.kind === 'piece' ? CLUSTER_PIECE_STRENGTH : 1
+  }
+
+  get velocity(): { x: number; y: number } {
+    return { x: this.vx, y: this.vy }
   }
 
   /**
@@ -46,6 +65,6 @@ export class Projectile {
   }
 
   toState(): ProjectileState {
-    return { id: this.id, owner: this.owner, x: this.x, y: this.y, vx: this.vx, vy: this.vy }
+    return { id: this.id, kind: this.kind, owner: this.owner, x: this.x, y: this.y, vx: this.vx, vy: this.vy }
   }
 }

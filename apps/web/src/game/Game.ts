@@ -35,7 +35,7 @@ export class Game {
   private readonly chargeBar = new ChargeBar()
   private readonly explosions = new ExplosionRenderer()
   private readonly beams = new BeamRenderer()
-  /** Seçili skill: 1 = silah, 2 = uzak zıplama, 3 = kazma, 4 = kamehameha. Her sıra başında silaha döner. */
+  /** Seçili skill: 1 = silah, 2 = uzak zıplama, 3 = kazma, 4 = kamehameha, 5 = parçalanan mermi. Her sıra başında silaha döner. */
   private skill: Skill = 'weapon'
   private wasMyTurn = false
   private raf = 0
@@ -63,7 +63,11 @@ export class Game {
       const aim = this.aim()
       const power = this.power(held)
       if (this.skill === 'dig') return // kazma basılı tutulunca frame() içinde gönderilir
-      if (this.skill === 'beam') client.send({ type: 'beam', aim })
+      // uçan parçalanan mermin varsa tık onu böler (hangi skill seçili olursa olsun)
+      if (this.state.projectiles.some((p) => p.owner === this.playerId && p.kind === 'cluster')) {
+        client.send({ type: 'split' })
+      } else if (this.skill === 'cluster') client.send({ type: 'cluster', aim, power })
+      else if (this.skill === 'beam') client.send({ type: 'beam', aim })
       else client.send(this.skill === 'leap' ? { type: 'leap', aim, power } : { type: 'fire', aim, power })
     })
     this.input.onKeyPress = (code) => {
@@ -71,6 +75,7 @@ export class Game {
       if (code === 'Digit2' || code === 'Numpad2') this.skill = 'leap'
       if (code === 'Digit3' || code === 'Numpad3') this.skill = 'dig'
       if (code === 'Digit4' || code === 'Numpad4') this.skill = 'beam'
+      if (code === 'Digit5' || code === 'Numpad5') this.skill = 'cluster'
       if (code === 'Enter' || code === 'NumpadEnter') {
         // atışını yaptıysan kalan süreyi beklemeden sırayı bitir (sunucu da doğrular)
         const { turn } = this.state
@@ -228,7 +233,7 @@ export class Game {
       // basılıyken, mesafe modunda hep (mouse'u yaklaştırıp uzaklaştırdıkça değişir)
       if (this.skill === 'dig' || this.skill === 'beam') continue // güç ayarı yok
       // silah atıştan sonra kullanılamaz; uzak zıplama yerdeyken ve hakkı varken kullanılabilir
-      if (this.skill === 'weapon' && turn.shotUsed) continue
+      if ((this.skill === 'weapon' || this.skill === 'cluster') && turn.shotUsed) continue
       if (this.skill === 'leap' && (!p.grounded || (turn.phase === 'active' && turn.leapsLeft <= 0))) continue
       const kind = this.skill === 'leap' ? 'leap' : 'shot'
       if (this.shotMode === 'distance') this.chargeBar.draw(ctx, p, this.power(0), kind)
@@ -252,8 +257,10 @@ export class Game {
         dig: myTurn && me.grounded && (free || turn.digsLeft > 0),
         // kamehameha: round başına tek hak ve turdaki atış hakkı
         beam: myTurn && !me.beamUsed && !turn.shotUsed,
+        // parçalanan mermi: round başına 10 hak ve turdaki atış hakkı
+        cluster: myTurn && me.clustersLeft > 0 && !turn.shotUsed,
       }
-      drawSkillBar(ctx, this.skill, available, turn.leapsLeft, turn.digsLeft)
+      drawSkillBar(ctx, this.skill, available, turn.leapsLeft, turn.digsLeft, me.clustersLeft)
     }
     this.drawTurnBanner(ctx, me?.hp ?? 1)
 
@@ -261,7 +268,7 @@ export class Game {
     ctx.font = '11px system-ui, sans-serif'
     ctx.textAlign = 'left'
     ctx.fillText(
-      `Atış: ${this.shotMode === 'distance' ? 'mesafe' : 'basılı tut'}  ·  1-4: skill  ·  Esc: menü`,
+      `Atış: ${this.shotMode === 'distance' ? 'mesafe' : 'basılı tut'}  ·  1-5: skill  ·  Esc: menü`,
       10,
       18,
     )

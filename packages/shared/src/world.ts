@@ -8,6 +8,9 @@ import {
   CHARACTER_FRICTION,
   CHARACTER_RESTITUTION,
   BLAST_RADIUS,
+  CLUSTER_DROP_SPEED,
+  CLUSTER_PIECES,
+  CLUSTER_SPREAD_SPEED,
   CRATER_RADIUS,
   DIG_DISTANCE,
   DIG_INTERVAL,
@@ -24,12 +27,13 @@ import {
   WORLD_WIDTH,
 } from './constants.ts'
 import { Character } from './entities/Character.ts'
-import type { Projectile } from './entities/Projectile.ts'
+import { Projectile } from './entities/Projectile.ts'
 import type {
   ClientMessage,
   Crater,
   MapInfo,
   PlayerId,
+  ProjectileKind,
   ServerMessage,
   TurnPhase,
   TurnState,
@@ -212,6 +216,20 @@ export class World {
         }
         return []
       }
+      case 'cluster': {
+        const character = this.characterOf(from)
+        if (!character || !this.canAct(character) || !Number.isFinite(msg.aim)) return []
+        if (character.clustersLeft <= 0) return []
+        if (this.phase === 'active' && this.shotUsed) return [] // turdaki tek atış hakkı
+        character.clustersLeft--
+        this.fire(character, msg.aim, msg.power, 'cluster')
+        return []
+      }
+      case 'split': {
+        // sadece sahibi, uçmakta olan kendi mermisini bölebilir (sıra bitmiş olsa da)
+        if (from !== null && this.characters.get(from)?.alive) this.split(from)
+        return []
+      }
       case 'fire': {
         const character = this.characterOf(from)
         if (!character || !this.canAct(character) || !Number.isFinite(msg.aim)) return []
@@ -242,12 +260,39 @@ export class World {
   }
 
   /** Turda tek atış hakkı var; atıştan sonra süre bitene kadar hareket serbest. */
-  private fire(character: Character, aim: number, power: number) {
+  private fire(character: Character, aim: number, power: number, kind: ProjectileKind = 'normal') {
     if (this.phase === 'active') {
       if (this.shotUsed) return
       this.shotUsed = true
     }
-    this.projectiles.push(character.shoot(aim, power, `b${this.nextProjectileId++}`))
+    this.projectiles.push(character.shoot(aim, power, `b${this.nextProjectileId++}`, kind))
+  }
+
+  /** Sahibinin uçan parçalanan mermilerini CLUSTER_PIECES küçük parçaya böler; parçalar aşağı yağar. */
+  private split(ownerId: PlayerId) {
+    const next: Projectile[] = []
+    for (const p of this.projectiles) {
+      if (p.owner !== ownerId || p.kind !== 'cluster') {
+        next.push(p)
+        continue
+      }
+      const v = p.velocity
+      for (let i = 0; i < CLUSTER_PIECES; i++) {
+        const offset = (i - (CLUSTER_PIECES - 1) / 2) * CLUSTER_SPREAD_SPEED
+        next.push(
+          new Projectile(
+            `b${this.nextProjectileId++}`,
+            p.owner,
+            p.x,
+            p.y,
+            v.x * 0.3 + offset,
+            Math.max(v.y, 0) + CLUSTER_DROP_SPEED,
+            'piece',
+          ),
+        )
+      }
+    }
+    this.projectiles = next
   }
 
   /** Simülasyonu `dt` saniye ilerletir. Oluşan olayları (çukur, yeni tur vb.) döndürür. */
@@ -277,11 +322,11 @@ export class World {
         const crater = {
           x: Math.round(projectile.x),
           y: Math.round(projectile.y),
-          r: CRATER_RADIUS,
+          r: Math.max(2, Math.round(CRATER_RADIUS * projectile.strength)),
         }
         this.terrain.carve(crater.x, crater.y, crater.r)
         this.craters.push(crater)
-        this.applyBlast(crater.x, crater.y)
+        this.applyBlast(crater.x, crater.y, projectile.strength)
         events.push({ type: 'crater', blast: true, ...crater })
       }
     }
@@ -399,19 +444,21 @@ export class World {
   }
 
   /** Patlama merkezine yakın oyunculara hasar verir (kenara doğru azalan). */
-  private applyBlast(x: number, y: number) {
-    const reach = BLAST_RADIUS + PLAYER_RADIUS
+  /** `strength`: patlamanın hasar, yarıçap ve savrulma çarpanı (parçalar 0.3). */
+  private applyBlast(x: number, y: number, strength = 1) {
+    const reach = BLAST_RADIUS * strength + PLAYER_RADIUS
     for (const c of this.characters.values()) {
       if (!c.alive) continue
       const distance = Math.hypot(c.x - x, c.y - y)
       if (distance > reach) continue
       const falloff = 1 - distance / reach
-      c.damage(Math.max(1, Math.round(BLAST_MAX_DAMAGE * falloff)))
+      c.damage(Math.max(1, Math.round(BLAST_MAX_DAMAGE * strength * falloff)))
       // patlama merkezinden uzağa savurur; hafif yukarı eğimli ki yerdekiler de kalksın
       const ux = c.x - x
       const uy = c.y - y - 12
       const len = Math.hypot(ux, uy) || 1
-      c.addVelocity((ux / len) * BLAST_KNOCKBACK * falloff, (uy / len) * BLAST_KNOCKBACK * falloff)
+      const push = BLAST_KNOCKBACK * strength * falloff
+      c.addVelocity((ux / len) * push, (uy / len) * push)
     }
   }
 

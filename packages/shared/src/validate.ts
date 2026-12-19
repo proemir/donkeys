@@ -30,6 +30,12 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
         : null
     case 'dig':
       return isNumber(m.aim) ? { type: 'dig', aim: m.aim } : null
+    case 'cluster':
+      return isNumber(m.aim) && isNumber(m.power)
+        ? { type: 'cluster', aim: m.aim, power: m.power }
+        : null
+    case 'split':
+      return { type: 'split' }
     case 'beam':
       return isNumber(m.aim) ? { type: 'beam', aim: m.aim } : null
     case 'endTurn':

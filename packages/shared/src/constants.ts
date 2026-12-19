@@ -73,5 +73,13 @@ export const BEAM_HALF_WIDTH = 25
 export const BEAM_DAMAGE = 40
 /** Işın efektinin ekranda kalma süresi, saniye (hasar ve toprak silme anlık) */
 export const BEAM_VISIBLE_TIME = 0.4
+/** Parçalanan mermi (skill): round başına hak, parça sayısı ve parçanın normal mermiye göre gücü */
+export const CLUSTERS_PER_ROUND = 10
+export const CLUSTER_PIECES = 5
+export const CLUSTER_PIECE_STRENGTH = 0.3
+/** Parçalar yatayda bu hız farkıyla yelpazelenir (piksel / saniye), aşağı doğru yağar */
+export const CLUSTER_SPREAD_SPEED = 90
+/** Parçaların en az bu hızla aşağı düşmeye başlaması (piksel / saniye) */
+export const CLUSTER_DROP_SPEED = 150
 /** Sunucu/simülasyon tick hızı */
 export const TICK_RATE = 60
