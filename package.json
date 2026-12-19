@@ -1,0 +1,13 @@
+{
+  "name": "donkeys",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @donkeys/web",
+    "build": "npm run build -w @donkeys/web",
+    "lint": "npm run lint -w @donkeys/web"
+  }
+}
