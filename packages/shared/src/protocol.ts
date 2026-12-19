@@ -7,6 +7,8 @@ export interface Player {
   y: number
   /** Silahın baktığı yön, radyan (0 = sağ). */
   aim: number
+  /** Can, 0..PLAYER_MAX_HP. 0 = ölü. */
+  hp: number
 }
 
 export interface Projectile {
@@ -50,4 +52,6 @@ export type ClientMessage =
 export type ServerMessage =
   | { type: 'joined'; playerId: PlayerId; state: WorldState; map: MapInfo }
   | { type: 'state'; state: WorldState }
+  /** Yeni tur: herkes yeni haritada canı dolu olarak yeniden doğdu. */
+  | { type: 'round'; state: WorldState; map: MapInfo }
   | ({ type: 'crater' } & Crater)

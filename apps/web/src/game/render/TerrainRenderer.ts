@@ -1,8 +1,7 @@
-import { BEDROCK_Y, Terrain, WORLD_HEIGHT, WORLD_WIDTH, type Crater, type MapInfo } from '@donkeys/shared'
+import { Terrain, WORLD_HEIGHT, WORLD_WIDTH, type Crater, type MapInfo } from '@donkeys/shared'
 
 const BODY = [88, 88, 92]
 const SURFACE = [124, 124, 130] // yüzeye yakın açık şerit
-const BEDROCK = [52, 52, 56]
 
 /**
  * Zemini çizer. Sunucudaki çukurları sırayla uygulayarak kendi piksel
@@ -45,8 +44,7 @@ export class TerrainRenderer {
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
         if (!this.terrain.isSolid(x, y)) continue // boş piksel: saydam kalır
-        const color =
-          y >= BEDROCK_Y ? BEDROCK : !this.terrain.isSolid(x, y - 4) ? SURFACE : BODY
+        const color = !this.terrain.isSolid(x, y - 4) ? SURFACE : BODY
         const i = ((y - y0) * w + (x - x0)) * 4
         img.data[i] = color[0]
         img.data[i + 1] = color[1]

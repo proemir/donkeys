@@ -1,8 +1,8 @@
-import { GRAVITY, PROJECTILE_RADIUS, WORLD_WIDTH } from '../constants.ts'
+import { GRAVITY, PROJECTILE_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from '../constants.ts'
 import type { PlayerId, Projectile as ProjectileState } from '../protocol.ts'
 import type { Terrain } from '../terrain.ts'
 
-/** flying: uçuyor, hit: zemine çarptı, out: dünyanın yanından çıktı */
+/** flying: uçuyor, hit: zemine çarptı, out: dünyanın yanından ya da altından çıktı */
 export type ProjectileStatus = 'flying' | 'hit' | 'out'
 
 export class Projectile {
@@ -35,6 +35,7 @@ export class Projectile {
       if (terrain.isSolid(this.x, this.y)) return 'hit'
     }
     if (this.x < -PROJECTILE_RADIUS || this.x > WORLD_WIDTH + PROJECTILE_RADIUS) return 'out'
+    if (this.y > WORLD_HEIGHT + PROJECTILE_RADIUS) return 'out' // zemin yoksa ekranın altına düşer
     return 'flying'
   }
 

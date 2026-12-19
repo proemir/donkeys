@@ -2,6 +2,7 @@ import {
   GRAVITY,
   JUMP_SPEED,
   MUZZLE_DISTANCE,
+  PLAYER_MAX_HP,
   PLAYER_RADIUS,
   PLAYER_SPEED,
   PLAYER_STEP_HEIGHT,
@@ -26,6 +27,7 @@ export class Character {
   y: number
   /** Silahın baktığı yön, radyan (0 = sağ). */
   aim = 0
+  hp = PLAYER_MAX_HP
 
   private vy = 0
   private inputDx = 0
@@ -36,6 +38,29 @@ export class Character {
     this.name = name
     this.x = x
     this.y = y
+  }
+
+  get alive(): boolean {
+    return this.hp > 0
+  }
+
+  damage(amount: number) {
+    this.hp = Math.max(0, this.hp - amount)
+  }
+
+  kill() {
+    this.hp = 0
+  }
+
+  /** Yeni turda: canı doldurur, durumu sıfırlar ve verilen noktaya yerleştirir. */
+  respawn(x: number, y: number) {
+    this.x = x
+    this.y = y
+    this.aim = 0
+    this.hp = PLAYER_MAX_HP
+    this.vy = 0
+    this.inputDx = 0
+    this.inputJump = false
   }
 
   /** İstemciden gelen girdi. Geçersiz değerler yok sayılır. */
@@ -72,7 +97,7 @@ export class Character {
   }
 
   toState(): Player {
-    return { id: this.id, name: this.name, x: this.x, y: this.y, aim: this.aim }
+    return { id: this.id, name: this.name, x: this.x, y: this.y, aim: this.aim, hp: this.hp }
   }
 
   /** Top (cx, cy) konumunda zemine değiyor mu? */

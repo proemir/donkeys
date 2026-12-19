@@ -13,6 +13,7 @@ import type { ShotMode } from './ShotMode.ts'
 import { View } from './View.ts'
 import { CharacterRenderer } from './render/CharacterRenderer.ts'
 import { ChargeBar } from './render/ChargeBar.ts'
+import { ExplosionRenderer } from './render/ExplosionRenderer.ts'
 import { ProjectileRenderer } from './render/ProjectileRenderer.ts'
 import { TerrainRenderer } from './render/TerrainRenderer.ts'
 
@@ -25,10 +26,11 @@ export class Game {
   private readonly ctx: CanvasRenderingContext2D
   private readonly view: View
   private readonly input: InputController
-  private readonly terrain: TerrainRenderer
+  private terrain: TerrainRenderer
   private readonly characters = new CharacterRenderer()
   private readonly projectiles = new ProjectileRenderer()
   private readonly chargeBar = new ChargeBar()
+  private readonly explosions = new ExplosionRenderer()
   private raf = 0
   private offMessage: (() => void) | null = null
 
@@ -60,7 +62,16 @@ export class Game {
     this.input.attach()
     this.offMessage = this.client.onMessage((msg) => {
       if (msg.type === 'state') this.state = msg.state
-      if (msg.type === 'crater') this.terrain.applyCrater(msg)
+      if (msg.type === 'crater') {
+        this.terrain.applyCrater(msg)
+        this.explosions.add(msg.x, msg.y)
+      }
+      if (msg.type === 'round') {
+        // yeni tur: yeni harita ve herkes yeniden doğdu
+        this.terrain = new TerrainRenderer(msg.map)
+        this.explosions.clear()
+        this.state = msg.state
+      }
     })
     this.raf = requestAnimationFrame(this.frame)
   }
@@ -122,15 +133,24 @@ export class Game {
     ctx.strokeRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
 
     this.projectiles.draw(ctx, this.state.projectiles)
+    this.explosions.draw(ctx)
 
     const charge = this.input.chargeSeconds
+    const me = this.me()
     for (const p of this.state.players) {
       this.characters.draw(ctx, p)
-      if (p.id !== this.playerId) continue
+      if (p.id !== this.playerId || p.hp <= 0) continue
       // güç göstergesi sadece kendi karakterinde: şarj modunda tık basılıyken,
       // mesafe modunda hep (mouse'u yaklaştırıp uzaklaştırdıkça değişir)
       if (this.shotMode === 'distance') this.chargeBar.draw(ctx, p, this.power(0))
       else if (charge !== null) this.chargeBar.draw(ctx, p, chargeRatio(charge))
+    }
+
+    if (me && me.hp <= 0) {
+      ctx.fillStyle = '#aaa'
+      ctx.font = '16px system-ui, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('Elendin. Yeni tur bekleniyor...', WORLD_WIDTH / 2, 48)
     }
 
     ctx.fillStyle = '#666'

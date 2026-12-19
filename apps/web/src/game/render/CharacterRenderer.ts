@@ -1,11 +1,18 @@
-import { PLAYER_RADIUS, type Player } from '@donkeys/shared'
+import { PLAYER_MAX_HP, PLAYER_RADIUS, type Player } from '@donkeys/shared'
 
 const GUN_LENGTH = 18
 const GUN_WIDTH = 5
 
-/** Karakteri çizer: silah (dikdörtgen), top ve isim. */
+/**
+ * Karakteri çizer: silah (dikdörtgen), beyaz halka, içinde can göstergesi
+ * (dolu daire) ve isim. Can azaldıkça iç daire küçülür, yeşilden kırmızıya döner.
+ * Ölü karakterler çizilmez.
+ */
 export class CharacterRenderer {
   draw(ctx: CanvasRenderingContext2D, p: Player) {
+    if (p.hp <= 0) return
+    const health = Math.min(1, p.hp / PLAYER_MAX_HP)
+
     // silah, karakterin kenarından başlar
     ctx.save()
     ctx.translate(p.x, p.y)
@@ -14,7 +21,13 @@ export class CharacterRenderer {
     ctx.fillRect(PLAYER_RADIUS - 2, -GUN_WIDTH / 2, GUN_LENGTH, GUN_WIDTH)
     ctx.restore()
 
-    // karakter: içi boş beyaz daire
+    // can: iç daire (hue 120 = yeşil → 0 = kırmızı)
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, (PLAYER_RADIUS - 1) * health, 0, Math.PI * 2)
+    ctx.fillStyle = `hsl(${Math.round(120 * health)}, 75%, 48%)`
+    ctx.fill()
+
+    // karakter: içi boş beyaz halka
     ctx.beginPath()
     ctx.arc(p.x, p.y, PLAYER_RADIUS - 1, 0, Math.PI * 2)
     ctx.strokeStyle = '#fff'

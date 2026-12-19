@@ -1,10 +1,10 @@
-import { BEDROCK_Y, WORLD_WIDTH } from './constants.ts'
+import { WORLD_HEIGHT, WORLD_WIDTH } from './constants.ts'
 
 /** Ortalama zemin yüksekliği (y). Dağlar bunun üstüne, vadiler altına çıkar. */
 const BASE_Y = 480
 /** En yüksek tepe ile en alçak vadinin sınırı. */
 const MIN_Y = 150
-const MAX_Y = BEDROCK_Y - 50
+const MAX_Y = WORLD_HEIGHT - 60
 
 /** Her katman: dalga boyu (piksel) ve genlik (piksel). Büyükten küçüğe: dağ → tepe → pürüz. */
 const OCTAVES = [

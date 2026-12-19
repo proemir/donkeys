@@ -1,4 +1,4 @@
-import { BEDROCK_Y, DEBRIS_MAX_SIZE, WORLD_HEIGHT, WORLD_WIDTH } from './constants.ts'
+import { DEBRIS_MAX_SIZE, WORLD_HEIGHT, WORLD_WIDTH } from './constants.ts'
 import { generateHeights } from './mapgen.ts'
 
 /** Değişen bölgenin sınırları (piksel, x1/y1 dahil değil). Yeniden boyamak için. */
@@ -31,8 +31,8 @@ export class Terrain {
   isSolid(x: number, y: number): boolean {
     const xi = Math.floor(x)
     const yi = Math.floor(y)
-    if (yi >= WORLD_HEIGHT) return true // dünyanın altı hep dolu
-    if (xi < 0 || xi >= WORLD_WIDTH || yi < 0) return false
+    // ekranın dışı (alt, yanlar, üst) boş: zemin tamamen oyulursa oyuncu aşağı düşer
+    if (xi < 0 || xi >= WORLD_WIDTH || yi < 0 || yi >= WORLD_HEIGHT) return false
     return this.cells[yi * WORLD_WIDTH + xi] === 1
   }
 
@@ -45,12 +45,12 @@ export class Terrain {
   }
 
   /**
-   * (cx, cy) merkezli r yarıçaplı daireyi boşaltır. Kırılmaz katmana dokunmaz.
+   * (cx, cy) merkezli r yarıçaplı daireyi boşaltır.
    * Ana zeminden kopan küçük parçalar da silinir. Değişen bölgeyi döndürür.
    */
   carve(cx: number, cy: number, r: number): DirtyRect {
     const y0 = Math.max(0, Math.floor(cy - r))
-    const y1 = Math.min(BEDROCK_Y - 1, Math.ceil(cy + r))
+    const y1 = Math.min(WORLD_HEIGHT - 1, Math.ceil(cy + r))
     const x0 = Math.max(0, Math.floor(cx - r))
     const x1 = Math.min(WORLD_WIDTH - 1, Math.ceil(cx + r))
     const r2 = r * r
@@ -67,7 +67,7 @@ export class Terrain {
   }
 
   /**
-   * Verilen bölgedeki dolu piksellerden, kırılmaz katmana (yani ana zemine)
+   * Verilen bölgedeki dolu piksellerden, dünyanın altına (yani ana zemine)
    * bağlı olmayan ve DEBRIS_MAX_SIZE'dan küçük bağlı parçaları siler.
    */
   private removeDebris(left: number, top: number, right: number, bottom: number, dirty: DirtyRect) {
@@ -91,7 +91,7 @@ export class Terrain {
           const i = stack.pop()!
           const x = i % W
           const y = (i - x) / W
-          if (y >= BEDROCK_Y) {
+          if (y >= WORLD_HEIGHT - 1) {
             anchored = true
             break
           }
@@ -99,14 +99,11 @@ export class Terrain {
             x > 0 ? i - 1 : -1,
             x < W - 1 ? i + 1 : -1,
             y > 0 ? i - W : -1,
-            i + W, // y+1: dünyanın altı hep dolu, aşağıda kontrol edilir
+            i + W,
           ]
           for (const n of neighbors) {
             if (n < 0) continue
-            if (n >= cells.length) {
-              anchored = true
-              break
-            }
+            if (n >= cells.length) continue // dünyanın altı
             if (cells[n] !== 1 || mark[n] === id) continue
             if (mark[n] === keep) {
               anchored = true // zaten "bağlı" bulunmuş bir parçaya değdi
