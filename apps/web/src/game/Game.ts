@@ -227,8 +227,9 @@ export class Game {
       // güç göstergesi sadece kendi karakterinde ve sıra sendeyken: şarj modunda tık
       // basılıyken, mesafe modunda hep (mouse'u yaklaştırıp uzaklaştırdıkça değişir)
       if (this.skill === 'dig' || this.skill === 'beam') continue // güç ayarı yok
-      if (this.shotMode === 'distance') this.chargeBar.draw(ctx, p, this.power(0))
-      else if (charge !== null) this.chargeBar.draw(ctx, p, chargeRatio(charge))
+      const kind = this.skill === 'leap' ? 'leap' : 'shot'
+      if (this.shotMode === 'distance') this.chargeBar.draw(ctx, p, this.power(0), kind)
+      else if (charge !== null) this.chargeBar.draw(ctx, p, chargeRatio(charge), kind)
     }
 
     // yeni sıra bana geçince silah seçili başlar

@@ -1,32 +1,52 @@
-import { MUZZLE_DISTANCE, type Player } from '@donkeys/shared'
+import {
+  GRAVITY,
+  MUZZLE_DISTANCE,
+  powerToLeapSpeed,
+  powerToSpeed,
+  type Player,
+} from '@donkeys/shared'
 
-const FULL_LENGTH = 70
+/** Gösterilen yolun yay uzunluğu (tamamı değil, sadece ilk kısmı). */
+const PATH_LENGTH = 170
+const DOT_SPACING = 9
+const SIM_DT = 1 / 120
 
 /**
- * Güç göstergesi: silahın ucundan nişan yönünde uzanan çizgi. Güç arttıkça mor kısım
- * uzar, soluk iz tam gücün nereye ulaşacağını gösterir (nişan almayı kolaylaştırır).
+ * Güç ve yol göstergesi: silahın ucundan, merminin gideceği eğriyi (yerçekimiyle) ilk
+ * PATH_LENGTH piksel kadar noktalı gösterir. Mor kısım güç oranı kadar uzar.
+ * Uzak zıplamada eğri karakter merkezinden, zıplama hızıyla başlar.
  */
 export class ChargeBar {
-  draw(ctx: CanvasRenderingContext2D, p: Player, ratio: number) {
+  draw(ctx: CanvasRenderingContext2D, p: Player, ratio: number, kind: 'shot' | 'leap' = 'shot') {
+    const dirX = Math.cos(p.aim)
+    const dirY = Math.sin(p.aim)
+    const speed = kind === 'leap' ? powerToLeapSpeed(ratio) : powerToSpeed(ratio)
+    const start = kind === 'leap' ? 0 : MUZZLE_DISTANCE + 4
+    let x = p.x + dirX * start
+    let y = p.y + dirY * start
+    let vx = dirX * speed
+    let vy = dirY * speed
+
+    // yolu çiz: yay uzunluğu boyunca eşit aralıklı noktalar, ilk ratio kısmı mor
+    let travelled = 0
+    let nextDot = 0
     ctx.save()
-    ctx.translate(p.x, p.y)
-    ctx.rotate(p.aim)
-    ctx.lineCap = 'round'
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.moveTo(MUZZLE_DISTANCE + 4, 0)
-    ctx.lineTo(MUZZLE_DISTANCE + 4 + FULL_LENGTH, 0)
-    ctx.stroke()
-
-    if (ratio > 0) {
-      ctx.strokeStyle = '#a77bf3'
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.moveTo(MUZZLE_DISTANCE + 4, 0)
-      ctx.lineTo(MUZZLE_DISTANCE + 4 + FULL_LENGTH * ratio, 0)
-      ctx.stroke()
+    while (travelled < PATH_LENGTH) {
+      if (travelled >= nextDot) {
+        const solid = travelled <= PATH_LENGTH * ratio
+        const fade = 1 - (travelled / PATH_LENGTH) * 0.6
+        ctx.beginPath()
+        ctx.arc(x, y, solid ? 2 : 1.5, 0, Math.PI * 2)
+        ctx.fillStyle = solid ? `rgba(167, 123, 243, ${fade})` : `rgba(255, 255, 255, ${0.28 * fade})`
+        ctx.fill()
+        nextDot += DOT_SPACING
+      }
+      vy += GRAVITY * SIM_DT
+      const nx = x + vx * SIM_DT
+      const ny = y + vy * SIM_DT
+      travelled += Math.hypot(nx - x, ny - y)
+      x = nx
+      y = ny
     }
     ctx.restore()
   }
