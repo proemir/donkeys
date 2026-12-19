@@ -75,3 +75,13 @@ input:focus {
   text-align: center;
   color: #777;
 }
+
+input.url {
+  width: 260px;
+  font-size: 13px;
+  padding: 8px 12px;
+}
+
+.hint.error {
+  color: #e5736a;
+}

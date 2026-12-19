@@ -19,7 +19,8 @@ export class LocalGameClient implements GameClient {
     let last = performance.now()
     this.timer = setInterval(() => {
       const now = performance.now()
-      const events = this.world.tick((now - last) / 1000)
+      // sekme arka plandayken zamanlayıcı yavaşlar: büyük adımlar fiziği bozmasın
+      const events = this.world.tick(Math.min((now - last) / 1000, 0.1))
       last = now
       if (!this.playerId) return
       for (const event of events) this.emit(event)
@@ -42,6 +43,11 @@ export class LocalGameClient implements GameClient {
   onMessage(handler: (msg: ServerMessage) => void) {
     this.handlers.add(handler)
     return () => this.handlers.delete(handler)
+  }
+
+  /** Yerel istemci kopmaz. */
+  onDisconnect() {
+    return () => {}
   }
 
   close() {

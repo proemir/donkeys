@@ -5,6 +5,7 @@ import {
   distanceToPower,
   type MapInfo,
   type PlayerId,
+  type ServerMessage,
   type WorldState,
 } from '@donkeys/shared'
 import type { GameClient } from '../net/GameClient.ts'
@@ -60,20 +61,23 @@ export class Game {
 
   start() {
     this.input.attach()
-    this.offMessage = this.client.onMessage((msg) => {
-      if (msg.type === 'state') this.state = msg.state
-      if (msg.type === 'crater') {
-        this.terrain.applyCrater(msg)
-        this.explosions.add(msg.x, msg.y)
-      }
-      if (msg.type === 'round') {
-        // yeni tur: yeni harita ve herkes yeniden doğdu
-        this.terrain = new TerrainRenderer(msg.map)
-        this.explosions.clear()
-        this.state = msg.state
-      }
-    })
+    this.offMessage = this.client.onMessage(this.apply)
     this.raf = requestAnimationFrame(this.frame)
+  }
+
+  /** Sunucudan gelen mesajı işler. Oyun başlamadan önce gelenler de buradan geçirilir. */
+  apply = (msg: ServerMessage) => {
+    if (msg.type === 'state') this.state = msg.state
+    if (msg.type === 'crater') {
+      this.terrain.applyCrater(msg)
+      this.explosions.add(msg.x, msg.y)
+    }
+    if (msg.type === 'round') {
+      // yeni tur: yeni harita ve herkes yeniden doğdu
+      this.terrain = new TerrainRenderer(msg.map)
+      this.explosions.clear()
+      this.state = msg.state
+    }
   }
 
   stop() {

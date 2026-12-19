@@ -1,5 +1,6 @@
 export * from './constants.ts'
 export * from './protocol.ts'
 export { Terrain } from './terrain.ts'
+export { parseClientMessage } from './validate.ts'
 export { chargeRatio, distanceToPower, powerToSpeed } from './weapon.ts'
 export { World } from './world.ts'

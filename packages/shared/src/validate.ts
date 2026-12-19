@@ -1,0 +1,32 @@
+import type { ClientMessage } from './protocol.ts'
+
+const MAX_NAME_LENGTH = 64 // World bunu 16'ya kırpar, burada sadece aşırı uzunu elemek için
+
+const isNumber = (v: unknown): v is number => typeof v === 'number'
+
+/**
+ * Ağdan gelen güvenilmeyen veriyi ClientMessage'a çevirir, geçersizse null.
+ * Sunucu her mesajı World'e vermeden önce buradan geçirmeli.
+ */
+export function parseClientMessage(raw: unknown): ClientMessage | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const m = raw as Record<string, unknown>
+  switch (m.type) {
+    case 'join':
+      return typeof m.name === 'string' && m.name.length <= MAX_NAME_LENGTH
+        ? { type: 'join', name: m.name }
+        : null
+    case 'input':
+      return isNumber(m.dx) && typeof m.jump === 'boolean' && isNumber(m.aim)
+        ? { type: 'input', dx: m.dx, jump: m.jump, aim: m.aim }
+        : null
+    case 'fire':
+      return isNumber(m.aim) && isNumber(m.power)
+        ? { type: 'fire', aim: m.aim, power: m.power }
+        : null
+    case 'leave':
+      return { type: 'leave' }
+    default:
+      return null
+  }
+}

@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "npm run dev -w @donkeys/web",
     "build": "npm run build -w @donkeys/web",
-    "lint": "npm run lint -w @donkeys/web"
+    "lint": "npm run lint -w @donkeys/web",
+    "dev:server": "npm run dev -w @donkeys/server",
+    "typecheck": "npm run typecheck -w @donkeys/server"
   }
 }
