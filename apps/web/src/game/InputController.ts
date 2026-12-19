@@ -11,6 +11,9 @@ export class InputController {
   /** Mouse'un dünya koordinatındaki konumu. */
   readonly mouse = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 }
 
+  /** Bir tuşa ilk basıldığında çağrılır (basılı tutarken tekrar etmez). Skill seçimi için. */
+  onKeyPress: ((code: string) => void) | null = null
+
   private keys = new Set<string>()
   /** Sol tık basılı tutulmaya başlandığı an (ms), basılı değilse null. */
   private chargeStart: number | null = null
@@ -69,6 +72,7 @@ export class InputController {
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
+    if (!e.repeat) this.onKeyPress?.(e.code)
     this.keys.add(e.code)
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
   }

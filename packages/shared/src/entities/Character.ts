@@ -2,6 +2,7 @@ import {
   GRAVITY,
   JUMP_MIN_SPEED,
   JUMP_SPEED,
+  LEAP_GROUND_FRICTION,
   MAX_AIR_JUMPS,
   MUZZLE_DISTANCE,
   PLAYER_MAX_HP,
@@ -12,7 +13,7 @@ import {
 } from '../constants.ts'
 import type { Player, PlayerId } from '../protocol.ts'
 import type { Terrain } from '../terrain.ts'
-import { powerToSpeed } from '../weapon.ts'
+import { powerToLeapSpeed, powerToSpeed } from '../weapon.ts'
 import { Projectile } from './Projectile.ts'
 
 /** Çarpışma testinde topun çevresinde denenen noktalar. */
@@ -31,7 +32,10 @@ export class Character {
   aim = 0
   hp = PLAYER_MAX_HP
 
+  private vx = 0
   private vy = 0
+  /** Normal zıplama yükselişte mi (tuş bırakılınca kısalabilir). Uzak zıplama kısalmaz. */
+  private jumping = false
   private inputDx = 0
   private inputJump = false
   /** Zıplama tuşuna yeni basıldı, bir sonraki tick'te işlenecek. */
@@ -63,7 +67,9 @@ export class Character {
     this.y = y
     this.aim = 0
     this.hp = PLAYER_MAX_HP
+    this.vx = 0
     this.vy = 0
+    this.jumping = false
     this.inputDx = 0
     this.inputJump = false
     this.jumpQueued = false
@@ -89,23 +95,42 @@ export class Character {
     const inputJump = canAct && this.inputJump
     const grounded = this.isGrounded(terrain)
     if (grounded) this.airJumpsLeft = MAX_AIR_JUMPS
-    this.moveX(inputDx * PLAYER_SPEED * dt, grounded, terrain)
+
+    // uzak zıplamadan kalan yatay hız: havada sabit, yere değince hızla söner
+    if (grounded && this.vy >= 0) {
+      this.vx *= Math.exp(-LEAP_GROUND_FRICTION * dt)
+      if (Math.abs(this.vx) < 1) this.vx = 0
+    }
+    const blocked = this.moveX((inputDx * PLAYER_SPEED + this.vx) * dt, grounded, terrain)
+    if (blocked) this.vx = 0 // duvara çarpınca fırlatma hızı biter
 
     // zıplama: yerde normal, havada kalan ek zıplama hakkı varsa çift zıplama
     if (this.jumpQueued) {
       this.jumpQueued = false
       if (this.isGrounded(terrain)) {
         this.vy = -JUMP_SPEED
+        this.jumping = true
       } else if (this.airJumpsLeft > 0) {
         this.airJumpsLeft--
         this.vy = -JUMP_SPEED
+        this.jumping = true
       }
     }
+    if (this.vy >= 0) this.jumping = false
     // tuş bırakıldıysa yükseliş kısa kesilir: basış süresi zıplama yüksekliğini belirler
-    if (!inputJump && this.vy < -JUMP_MIN_SPEED) this.vy = -JUMP_MIN_SPEED
+    if (this.jumping && !inputJump && this.vy < -JUMP_MIN_SPEED) this.vy = -JUMP_MIN_SPEED
 
     this.vy += GRAVITY * dt
     this.moveY(this.vy * dt, terrain)
+  }
+
+  /** Uzak zıplama: verilen yöne, güce (0..1) göre fırlar. Mermiden çok daha yavaş. */
+  leap(aim: number, power: number) {
+    this.aim = aim
+    const speed = powerToLeapSpeed(power)
+    this.vx = Math.cos(aim) * speed
+    this.vy = Math.sin(aim) * speed
+    this.jumping = false
   }
 
   /** Namlu ucundan, verilen açıyla ve güçle (0..1) bir mermi üretir. */
@@ -146,8 +171,11 @@ export class Character {
     return this.hits(this.x, this.y + 1, terrain)
   }
 
-  /** Yatay hareket: 1 piksellik adımlarla, yerdeyken küçük yokuşları tırmanır. */
-  private moveX(move: number, grounded: boolean, terrain: Terrain) {
+  /**
+   * Yatay hareket: 1 piksellik adımlarla, yerdeyken küçük yokuşları tırmanır.
+   * Bir engele çarpıp ilerleyemezse true döner.
+   */
+  private moveX(move: number, grounded: boolean, terrain: Terrain): boolean {
     let remaining = Math.abs(move)
     const dir = Math.sign(move)
     while (remaining > 1e-6) {
@@ -158,7 +186,7 @@ export class Character {
         this.x = nx
         continue
       }
-      if (!grounded) break
+      if (!grounded) return true
       let climbed = false
       for (let up = 1; up <= PLAYER_STEP_HEIGHT; up++) {
         if (!this.hits(nx, this.y - up, terrain)) {
@@ -168,8 +196,9 @@ export class Character {
           break
         }
       }
-      if (!climbed) break
+      if (!climbed) return true
     }
+    return false
   }
 
   /** Dikey hareket: 1 piksellik adımlarla, bir şeye çarpınca durur. */

@@ -11,6 +11,7 @@ import {
 import type { GameClient } from '../net/GameClient.ts'
 import { InputController } from './InputController.ts'
 import type { ShotMode } from './ShotMode.ts'
+import { drawSkillBar, type Skill } from './render/SkillBar.ts'
 import { View } from './View.ts'
 import { CharacterRenderer } from './render/CharacterRenderer.ts'
 import { ChargeBar } from './render/ChargeBar.ts'
@@ -32,6 +33,9 @@ export class Game {
   private readonly projectiles = new ProjectileRenderer()
   private readonly chargeBar = new ChargeBar()
   private readonly explosions = new ExplosionRenderer()
+  /** Seçili skill: 1 = silah, 2 = uzak zıplama. Her sıra başında silaha döner. */
+  private skill: Skill = 'weapon'
+  private wasMyTurn = false
   private raf = 0
   private offMessage: (() => void) | null = null
 
@@ -53,9 +57,17 @@ export class Game {
     this.state = initialState
     this.ctx = canvas.getContext('2d')!
     this.view = new View(canvas)
-    this.input = new InputController(canvas, this.view, shotMode, (held) =>
-      client.send({ type: 'fire', aim: this.aim(), power: this.power(held) }),
-    )
+    this.input = new InputController(canvas, this.view, shotMode, (held) => {
+      const aim = this.aim()
+      const power = this.power(held)
+      client.send(
+        this.skill === 'leap' ? { type: 'leap', aim, power } : { type: 'fire', aim, power },
+      )
+    })
+    this.input.onKeyPress = (code) => {
+      if (code === 'Digit1' || code === 'Numpad1') this.skill = 'weapon'
+      if (code === 'Digit2' || code === 'Numpad2') this.skill = 'leap'
+    }
     this.terrain = new TerrainRenderer(initialMap)
   }
 
@@ -167,7 +179,7 @@ export class Game {
     if (myHp <= 0 && turn.phase !== 'over') {
       ctx.fillStyle = '#888'
       ctx.font = '14px system-ui, sans-serif'
-      ctx.fillText('Elendin. Tur bitene kadar izliyorsun.', WORLD_WIDTH / 2, 56)
+      ctx.fillText('Elendin. Tur bitene kadar izliyorsun.', WORLD_WIDTH / 2, 84)
     }
   }
 
@@ -198,13 +210,18 @@ export class Game {
       else if (charge !== null) this.chargeBar.draw(ctx, p, chargeRatio(charge))
     }
 
+    // yeni sıra bana geçince silah seçili başlar
+    if (myTurn && !this.wasMyTurn) this.skill = 'weapon'
+    this.wasMyTurn = myTurn
+
     this.drawTurnBanner(ctx, me?.hp ?? 1)
+    if (myTurn && (me?.hp ?? 0) > 0) drawSkillBar(ctx, this.skill, turn.leapsLeft)
 
     ctx.fillStyle = '#666'
     ctx.font = '11px system-ui, sans-serif'
     ctx.textAlign = 'left'
     ctx.fillText(
-      `Atış: ${this.shotMode === 'distance' ? 'mesafe' : 'basılı tut'}  ·  Esc: menü`,
+      `Atış: ${this.shotMode === 'distance' ? 'mesafe' : 'basılı tut'}  ·  1/2: skill  ·  Esc: menü`,
       10,
       18,
     )

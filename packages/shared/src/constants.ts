@@ -41,5 +41,12 @@ export const TURN_TIME = 20
 export const TURN_SETTLE_TIME = 0.8
 /** Biri havada/düşerken sıra en fazla bu kadar beklenir */
 export const TURN_SETTLE_MAX = 3
+/** Uzak zıplama (skill): turda en fazla bu kadar kullanılır */
+export const LEAPS_PER_TURN = 2
+/** Güç 0 ile 1'de fırlatma hızı, piksel / saniye. Tam güçte 45° ≈ 270 piksel menzil (v² / yerçekimi) */
+export const LEAP_MIN_SPEED = 100
+export const LEAP_MAX_SPEED = 700
+/** Yerdeyken fırlatma hızının sönme katsayısı (1/saniye): yere inince kayma kısa sürer */
+export const LEAP_GROUND_FRICTION = 10
 /** Sunucu/simülasyon tick hızı */
 export const TICK_RATE = 60

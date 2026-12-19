@@ -3,6 +3,7 @@ import {
   BLAST_MAX_DAMAGE,
   BLAST_RADIUS,
   CRATER_RADIUS,
+  LEAPS_PER_TURN,
   PLAYER_RADIUS,
   ROUND_RESTART_DELAY,
   TURN_SETTLE_MAX,
@@ -58,6 +59,7 @@ export class World {
   private phase: TurnPhase = 'waiting'
   private currentId: PlayerId | null = null
   private timeLeft = 0
+  private leapsLeft = LEAPS_PER_TURN
   private winnerId: PlayerId | null = null
   /** resolving'de mermiler bittikten sonra geçen süre */
   private resolveIdle = 0
@@ -84,6 +86,7 @@ export class World {
       currentId: this.currentId,
       timeLeft: this.timeLeft,
       winnerId: this.winnerId,
+      leapsLeft: this.leapsLeft,
     }
   }
 
@@ -109,6 +112,17 @@ export class World {
       }
       case 'leave': {
         if (from !== null) this.characters.delete(from)
+        return []
+      }
+      case 'leap': {
+        const character = this.characterOf(from)
+        if (!character || !this.canAct(character) || !Number.isFinite(msg.aim)) return []
+        if (!character.isGrounded(this.terrain)) return [] // havadayken skill kullanılamaz
+        if (this.phase === 'active') {
+          if (this.leapsLeft <= 0) return []
+          this.leapsLeft--
+        }
+        character.leap(msg.aim, msg.power)
         return []
       }
       case 'fire': {
@@ -268,6 +282,7 @@ export class World {
     this.phase = 'active'
     this.currentId = id
     this.timeLeft = TURN_TIME
+    this.leapsLeft = LEAPS_PER_TURN
     this.resolveIdle = 0
     this.bots.get(id)?.reset()
   }

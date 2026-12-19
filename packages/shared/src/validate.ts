@@ -24,6 +24,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return isNumber(m.aim) && isNumber(m.power)
         ? { type: 'fire', aim: m.aim, power: m.power }
         : null
+    case 'leap':
+      return isNumber(m.aim) && isNumber(m.power)
+        ? { type: 'leap', aim: m.aim, power: m.power }
+        : null
     case 'leave':
       return { type: 'leave' }
     default:

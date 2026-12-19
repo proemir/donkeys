@@ -49,6 +49,8 @@ export interface TurnState {
   timeLeft: number
   /** over fazında kazanan, berabereyse null */
   winnerId: PlayerId | null
+  /** Sıradaki oyuncunun bu turda kalan uzak zıplama hakkı */
+  leapsLeft: number
 }
 
 export interface WorldState {
@@ -64,6 +66,8 @@ export type ClientMessage =
   | { type: 'input'; dx: number; jump: boolean; aim: number }
   /** Ateş: aim = nişan açısı, power = atış gücü (0..1). Gücün nasıl belirlendiği istemcinin işi. */
   | { type: 'fire'; aim: number; power: number }
+  /** Uzak zıplama (skill): aim yönüne power (0..1) gücüyle fırlar. Turda 2 hak, yerdeyken kullanılır. */
+  | { type: 'leap'; aim: number; power: number }
   /** Oyundan ayrıl: karakter dünyadan kaldırılır. */
   | { type: 'leave' }
 
